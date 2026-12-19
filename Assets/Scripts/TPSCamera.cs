@@ -18,6 +18,7 @@ public class TPSCamera : MonoBehaviour
     public float aimGap = 4f;
     public float lineLength = 8f;
     public float lineThickness = 2f;
+    public float hitFeedbackDuration = 0.22f;
 
     public bool IsAiming { get; private set; }
     public float Yaw => yaw;
@@ -28,6 +29,8 @@ public class TPSCamera : MonoBehaviour
     private float currentDistance;
     private float currentGap;
     private Texture2D pixelTex;
+    private Color activeHitColor;
+    private float hitFeedbackTimer;
 
     void Start()
     {
@@ -48,9 +51,20 @@ public class TPSCamera : MonoBehaviour
         }
     }
 
+    public void TriggerHitMarker(Color color)
+    {
+        activeHitColor = color;
+        hitFeedbackTimer = hitFeedbackDuration;
+    }
+
     void LateUpdate()
     {
         if (target == null || Mouse.current == null) return;
+
+        if (hitFeedbackTimer > 0f)
+        {
+            hitFeedbackTimer -= Time.deltaTime;
+        }
 
         IsAiming = Mouse.current.rightButton.isPressed;
 
@@ -85,11 +99,33 @@ public class TPSCamera : MonoBehaviour
         float cy = Screen.height * 0.5f;
         float halfThick = lineThickness * 0.5f;
 
-        GUI.color = crosshairColor;
+        bool showingHit = hitFeedbackTimer > 0f;
+        float t = showingHit ? Mathf.Clamp01(hitFeedbackTimer / hitFeedbackDuration) : 0f;
+        GUI.color = showingHit ? Color.Lerp(crosshairColor, activeHitColor, t) : crosshairColor;
+
         GUI.DrawTexture(new Rect(cx - currentGap - lineLength, cy - halfThick, lineLength, lineThickness), pixelTex);
         GUI.DrawTexture(new Rect(cx + currentGap, cy - halfThick, lineLength, lineThickness), pixelTex);
         GUI.DrawTexture(new Rect(cx - halfThick, cy - currentGap - lineLength, lineThickness, lineLength), pixelTex);
         GUI.DrawTexture(new Rect(cx - halfThick, cy + currentGap, lineThickness, lineLength), pixelTex);
         GUI.DrawTexture(new Rect(cx - halfThick, cy - halfThick, lineThickness, lineThickness), pixelTex);
+
+        if (showingHit)
+        {
+            Color tickColor = activeHitColor;
+            tickColor.a = t;
+            GUI.color = tickColor;
+
+            float tickOffset = 6f + (1f - t) * 4f;
+            float tickLength = 7f;
+            float[] angles = { 45f, 135f, 225f, 315f };
+
+            foreach (float angle in angles)
+            {
+                Matrix4x4 prevMatrix = GUI.matrix;
+                GUIUtility.RotateAroundPivot(angle, new Vector2(cx, cy));
+                GUI.DrawTexture(new Rect(cx + tickOffset, cy - halfThick, tickLength, lineThickness), pixelTex);
+                GUI.matrix = prevMatrix;
+            }
+        }
     }
 }

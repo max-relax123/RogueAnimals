@@ -284,6 +284,7 @@ MonoBehaviour:
   aimGap: 4
   lineLength: 8
   lineThickness: 2
+  hitFeedbackDuration: 0.22
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -627,6 +628,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1145611266}
+    - targetCorrespondingSourceObject: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1145611268}
   m_SourcePrefab: {fileID: 100100000, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
 --- !u!4 &1088159413 stripped
 Transform:
@@ -655,7 +659,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: db61547d8d82db64386abad0e97bbc00, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SoldierTPSController
-  soldierController: {fileID: 1145611263}
+  rotateToCameraWhenAiming: 0
   cameraTransform: {fileID: 330585546}
   bulletPrefab: {fileID: -6689036041284674117, guid: 98e224bc6cde7164dbf8bf05ae3bc569, type: 3}
   gunMuzzle: {fileID: 776049804}
@@ -663,11 +667,16 @@ MonoBehaviour:
   bulletModelRotationOffset: {x: 0, y: 90, z: 0}
   bulletSpeed: 160
   moveSpeed: 3.5
+  sprintSpeed: 6.5
+  crouchSpeed: 1.8
   aimMoveSpeed: 2
+  coverMoveSpeed: 2.2
+  coverDetectRange: 1.25
   turnSpeed: 12
   aimTurnSpeed: 20
   gravity: -9.81
   shootRange: 100
+  backShootMaxDistance: 3
   fireCooldown: 0.2
   targetTag: Enemy
   headshotTopFraction: 0.35
@@ -675,17 +684,7 @@ MonoBehaviour:
   bodyHitColor: {r: 1, g: 0, b: 0, a: 1}
   headshotColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
   critHitColor: {r: 0, g: 1, b: 1, a: 1}
---- !u!114 &1145611263 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 6283105611539688387, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-  m_PrefabInstance: {fileID: 998387719}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1145611257}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8a998aa24c80a144697fa8355c1bc1f7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  bloodParticleColor: {r: 0.75, g: 0.02, b: 0.02, a: 1}
 --- !u!143 &1145611266
 CharacterController:
   m_ObjectHideFlags: 0
@@ -711,6 +710,31 @@ CharacterController:
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 1, z: 0}
+--- !u!114 &1145611268
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145611257}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f50b8ff60f565f458c156e31f7fb9e1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoldierAnimations
+  idleClip: {fileID: -2009470540334106424, guid: cc2f7ce0097d7254f965e77b2d1124a9, type: 3}
+  walkClip: {fileID: 3094330708855449807, guid: c133e3c197c12e04a9dd23bd0966910f, type: 3}
+  sprintClip: {fileID: 3094330708855449807, guid: 6deac83e30d8acd4cbb8c7d8a11545bd, type: 3}
+  crouchIdleClip: {fileID: 0}
+  crouchWalkClip: {fileID: 0}
+  gunAimClip: {fileID: -4827907205579446440, guid: ab9abdfcc752b4245af01390e382c56c, type: 3}
+  gunShootClip: {fileID: 1784725619941735392, guid: 6f22fe49b5728dd4290ff718a60e712f, type: 3}
+  upperBodyMask: {fileID: 31900000, guid: 142a22760aae7114f82e9cfc781709d0, type: 2}
+  moveState: 0
+  isAiming: 0
+  isCrouching: 0
+  aimPitch: 0
+  leftHandOffsetFromRight: {x: -0.2, y: 0, z: 0.17}
 --- !u!1 &1248932469 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8771091787928289351, guid: 4679f8169fe400840ae406b6c8eddf6d, type: 3}

@@ -6,12 +6,14 @@ public class BulletProjectile : MonoBehaviour
     public float speed = 160f;
     public float maxLifeTime = 2f;
     public Transform owner;
+    public TPSCamera tpsCamera;
     public string targetTag = "Enemy";
     public float headshotTopFraction = 0.05f;
     public float critChance = 0.25f;
     public Color bodyHitColor = Color.red;
     public Color headshotColor = Color.yellow;
     public Color critHitColor = Color.cyan;
+    public Color bloodParticleColor = new Color(0.75f, 0.02f, 0.02f, 1f);
     public Material particleMat;
     public Material bloodMarkMat;
 
@@ -48,11 +50,16 @@ public class BulletProjectile : MonoBehaviour
                 bool isHeadshot = hit.point.y >= headThresholdY;
                 bool isCrit = !isHeadshot && Random.value <= critChance;
 
-                Color effectColor = bodyHitColor;
-                if (isHeadshot) effectColor = headshotColor;
-                else if (isCrit) effectColor = critHitColor;
+                Color crosshairHitColor = bodyHitColor;
+                if (isHeadshot) crosshairHitColor = headshotColor;
+                else if (isCrit) crosshairHitColor = critHitColor;
 
-                SpawnHitEffect(hit.point, hit.normal, effectColor, isHeadshot || isCrit);
+                if (tpsCamera != null)
+                {
+                    tpsCamera.TriggerHitMarker(crosshairHitColor);
+                }
+
+                SpawnBloodEffect(hit.point, hit.normal, isHeadshot || isCrit);
                 SpawnBloodMark(hit.point, hit.normal, hit.transform);
             }
 
@@ -63,9 +70,9 @@ public class BulletProjectile : MonoBehaviour
         transform.position += direction * step;
     }
 
-    private void SpawnHitEffect(Vector3 position, Vector3 normal, Color color, bool largeBurst)
+    private void SpawnBloodEffect(Vector3 position, Vector3 normal, bool largeBurst)
     {
-        GameObject fx = new GameObject("HitEffect");
+        GameObject fx = new GameObject("BloodHitEffect");
         fx.transform.position = position + normal * 0.02f;
         fx.transform.rotation = Quaternion.LookRotation(normal);
 
@@ -78,8 +85,8 @@ public class BulletProjectile : MonoBehaviour
         main.startLifetime = largeBurst ? 0.35f : 0.25f;
         main.startSpeed = largeBurst ? 4.5f : 3f;
         main.startSize = largeBurst ? 0.14f : 0.09f;
-        main.startColor = color;
-        main.gravityModifier = 0.5f;
+        main.startColor = bloodParticleColor;
+        main.gravityModifier = 0.6f;
 
         var emission = ps.emission;
         emission.rateOverTime = 0f;
