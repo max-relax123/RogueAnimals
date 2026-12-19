@@ -168,7 +168,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -25.42
+      value: -34.06
       objectReference: {fileID: 0}
     - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
       propertyPath: m_LocalRotation.w
@@ -306,7 +306,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 907d9f9b57be04a41ba44a2c50fcf0d7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -540,52 +540,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TPSCamera
   target: {fileID: 1145611260}
-  normalOffset: {x: 0.6, y: 1.6, z: 0}
-  aimOffset: {x: 0.75, y: 1.55, z: 0}
-  normalDistance: 10
-  aimDistance: 5
-  zoomSpeed: 10
+  shoulderOffset: {x: 0.45, y: 1.55, z: 0}
+  distance: 6
+  aimDistance: 3
   mouseSensitivity: 0.2
-  aimSensitivityMultiplier: 0.6
   minPitch: -35
   maxPitch: 65
-  crosshairColor: {r: 1, g: 1, b: 1, a: 1}
-  normalGap: 10
-  aimGap: 4
-  lineLength: 8
-  lineThickness: 2
-  hitFeedbackDuration: 0.22
---- !u!1 &371113758
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 371113759}
-  m_Layer: 0
-  m_Name: GunMuzzle
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &371113759
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 371113758}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0.49999928, y: -0.5000013, z: 0.4999987, w: -0.50000066}
-  m_LocalPosition: {x: 0.0027692658, y: 0.08129048, z: 0.23617612}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1906972760}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  zoomSpeed: 10
 --- !u!1 &386676469 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
@@ -604,16 +565,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAI
   playerTarget: {fileID: 0}
-  bulletPrefab: {fileID: -6689036041284674117, guid: 98e224bc6cde7164dbf8bf05ae3bc569, type: 3}
   gunMuzzle: {fileID: 116773915}
-  detectRange: 35
+  bulletPrefab: {fileID: -6689036041284674117, guid: 98e224bc6cde7164dbf8bf05ae3bc569, type: 3}
+  showDebugVision: 1
+  viewDistance: 32
+  viewAngle: 110
+  standingDetectTime: 2.5
+  crouchedDetectTime: 5
+  patrolRadius: 12
+  patrolSpeed: 2
   preferredCombatRange: 14
   coverSearchRadius: 14
   moveSpeed: 3.2
   sprintSpeed: 5.8
+  climbSpeed: 3
+  jumpForce: 5.4
   peekStepDistance: 0.28
-  fireCooldown: 0.45
-  bulletSpeed: 130
+  fireCooldown: 0.5
+  bulletSpeed: 450
   bulletScale: 0.03
   aimSpread: 0.045
   bulletModelRotationOffset: {x: 0, y: 90, z: 0}
@@ -633,6 +602,10 @@ MonoBehaviour:
   currentHealth: 0
   isDead: 0
   respawnDelay: 4
+  bodyKnockbackForce: 18
+  headshotKnockbackForce: 38
+  hitFlinchAngle: 32
+  flinchRecoverySpeed: 10
 --- !u!114 &386676472
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -649,6 +622,10 @@ MonoBehaviour:
   currentHealth: 100
   isDead: 0
   respawnDelay: 4
+  bodyKnockbackForce: 18
+  headshotKnockbackForce: 38
+  hitFlinchAngle: 32
+  flinchRecoverySpeed: 10
 --- !u!114 &386676473
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -664,15 +641,25 @@ MonoBehaviour:
   idleClip: {fileID: -2009470540334106424, guid: cc2f7ce0097d7254f965e77b2d1124a9, type: 3}
   walkClip: {fileID: 3094330708855449807, guid: c133e3c197c12e04a9dd23bd0966910f, type: 3}
   sprintClip: {fileID: 3094330708855449807, guid: 6deac83e30d8acd4cbb8c7d8a11545bd, type: 3}
+  jumpClip: {fileID: 0}
+  fallClip: {fileID: 0}
   gunAimClip: {fileID: -4827907205579446440, guid: ab9abdfcc752b4245af01390e382c56c, type: 3}
   gunShootClip: {fileID: 1784725619941735392, guid: 6f22fe49b5728dd4290ff718a60e712f, type: 3}
+  rifleAimClip: {fileID: -57794709565900691, guid: 84781f800961561439ffe31c702436b5, type: 3}
+  rifleShootClip: {fileID: -9223175892696770778, guid: 826e405836721cf40be3809da0dc6364, type: 3}
   upperBodyMask: {fileID: 31900000, guid: 142a22760aae7114f82e9cfc781709d0, type: 2}
   moveState: 0
   isAiming: 0
+  isRifleEquipped: 0
   isCrouching: 0
+  isClimbing: 0
+  isGrounded: 1
+  verticalSpeed: 0
+  climbVerticalInput: 0
   aimPitch: 0
   coverPeekOffset: {x: 0, y: 0}
   leftHandOffsetFromRight: {x: -0.2, y: 0, z: 0.17}
+  rifleLeftHandOffset: {x: -0.04, y: -0.02, z: 0.28}
 --- !u!143 &386676474
 CharacterController:
   m_ObjectHideFlags: 0
@@ -825,6 +812,78 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1001 &609424096
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1047368727181073927, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_Name
+      value: Ladder
+      objectReference: {fileID: 0}
+    - target: {fileID: 1047368727181073927, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_TagString
+      value: Ladder
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.40309146
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.38690242
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 6.434556
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 3.5513
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -11.8916
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1980841645373619583, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1047368727181073927, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1512508165}
+  m_SourcePrefab: {fileID: -4161369568681901532, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
 --- !u!1 &776049803
 GameObject:
   m_ObjectHideFlags: 0
@@ -923,7 +982,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 2.35
+      value: 5.8
       objectReference: {fileID: 0}
     - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
       propertyPath: m_LocalRotation.w
@@ -984,6 +1043,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1145611270}
+    - targetCorrespondingSourceObject: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1145611272}
   m_SourcePrefab: {fileID: 100100000, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
 --- !u!1 &1007579036
 GameObject:
@@ -998,7 +1060,7 @@ GameObject:
   - component: {fileID: 1007579038}
   - component: {fileID: 1007579037}
   m_Layer: 0
-  m_Name: Cube (2)
+  m_Name: HIghPlatform
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1050,7 +1112,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 39708f76225a11041844fd88323ecbf4, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1091,8 +1153,8 @@ Transform:
   m_GameObject: {fileID: 1007579036}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 9.01, y: 0.401, z: -12.86}
-  m_LocalScale: {x: 4.208846, y: 1.3818635, z: 3.5019295}
+  m_LocalPosition: {x: 9.8958, y: 3.0273, z: -11.9058}
+  m_LocalScale: {x: 5.9805455, y: 6.48819, z: 12.40293}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -1120,16 +1182,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAI
   playerTarget: {fileID: 0}
-  bulletPrefab: {fileID: -6689036041284674117, guid: 98e224bc6cde7164dbf8bf05ae3bc569, type: 3}
   gunMuzzle: {fileID: 300518228}
-  detectRange: 35
+  bulletPrefab: {fileID: -6689036041284674117, guid: 98e224bc6cde7164dbf8bf05ae3bc569, type: 3}
+  showDebugVision: 1
+  viewDistance: 32
+  viewAngle: 110
+  standingDetectTime: 2.5
+  crouchedDetectTime: 5
+  patrolRadius: 12
+  patrolSpeed: 2
   preferredCombatRange: 14
   coverSearchRadius: 14
   moveSpeed: 3.2
   sprintSpeed: 5.8
+  climbSpeed: 3
+  jumpForce: 5.4
   peekStepDistance: 0.28
-  fireCooldown: 0.45
-  bulletSpeed: 130
+  fireCooldown: 0.5
+  bulletSpeed: 450
   bulletScale: 0.03
   aimSpread: 0.045
   bulletModelRotationOffset: {x: 0, y: 90, z: 0}
@@ -1149,6 +1219,10 @@ MonoBehaviour:
   currentHealth: 0
   isDead: 0
   respawnDelay: 4
+  bodyKnockbackForce: 18
+  headshotKnockbackForce: 38
+  hitFlinchAngle: 32
+  flinchRecoverySpeed: 10
 --- !u!114 &1089904919
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1165,6 +1239,10 @@ MonoBehaviour:
   currentHealth: 100
   isDead: 0
   respawnDelay: 4
+  bodyKnockbackForce: 18
+  headshotKnockbackForce: 38
+  hitFlinchAngle: 32
+  flinchRecoverySpeed: 10
 --- !u!114 &1089904920
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1180,15 +1258,25 @@ MonoBehaviour:
   idleClip: {fileID: -2009470540334106424, guid: cc2f7ce0097d7254f965e77b2d1124a9, type: 3}
   walkClip: {fileID: 3094330708855449807, guid: c133e3c197c12e04a9dd23bd0966910f, type: 3}
   sprintClip: {fileID: 3094330708855449807, guid: 6deac83e30d8acd4cbb8c7d8a11545bd, type: 3}
+  jumpClip: {fileID: 0}
+  fallClip: {fileID: 0}
   gunAimClip: {fileID: -4827907205579446440, guid: ab9abdfcc752b4245af01390e382c56c, type: 3}
   gunShootClip: {fileID: 1784725619941735392, guid: 6f22fe49b5728dd4290ff718a60e712f, type: 3}
+  rifleAimClip: {fileID: -57794709565900691, guid: 84781f800961561439ffe31c702436b5, type: 3}
+  rifleShootClip: {fileID: -9223175892696770778, guid: 826e405836721cf40be3809da0dc6364, type: 3}
   upperBodyMask: {fileID: 31900000, guid: 142a22760aae7114f82e9cfc781709d0, type: 2}
   moveState: 0
   isAiming: 0
+  isRifleEquipped: 0
   isCrouching: 0
+  isClimbing: 0
+  isGrounded: 1
+  verticalSpeed: 0
+  climbVerticalInput: 0
   aimPitch: 0
   coverPeekOffset: {x: 0, y: 0}
   leftHandOffsetFromRight: {x: -0.2, y: 0, z: 0.17}
+  rifleLeftHandOffset: {x: -0.04, y: -0.02, z: 0.28}
 --- !u!143 &1089904921
 CharacterController:
   m_ObjectHideFlags: 0
@@ -1279,7 +1367,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 907d9f9b57be04a41ba44a2c50fcf0d7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1391,7 +1479,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 907d9f9b57be04a41ba44a2c50fcf0d7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1463,25 +1551,57 @@ MonoBehaviour:
   rotateToCameraWhenAiming: 1
   cameraTransform: {fileID: 330585546}
   gunMuzzle: {fileID: 776049804}
+  rifleMuzzle: {fileID: 0}
   bulletPrefab: {fileID: -6689036041284674117, guid: 98e224bc6cde7164dbf8bf05ae3bc569, type: 3}
+  pistolModel: {fileID: 0}
+  shotgunModel: {fileID: 0}
+  rifleModel: {fileID: 0}
   bulletScale: 0.03
-  bulletSpeed: 160
+  bulletSpeed: 500
   moveSpeed: 3.5
   sprintSpeed: 6.5
   crouchSpeed: 1.8
   aimMoveSpeed: 2
   coverMoveSpeed: 2.2
-  coverDetectRange: 1.25
+  climbSpeed: 3.2
+  coverDetectRange: 8
   peekStepDistance: 0.2
   turnSpeed: 12
   aimTurnSpeed: 20
-  gravity: -9.81
+  gravity: -9
   shootRange: 100
   backShootMaxDistance: 3
   fireCooldown: 0.1
+  magazineSize: 15
+  currentAmmo: 15
+  reserveAmmo: 90
+  reloadDuration: 1
+  isReloading: 0
+  reloadProgress: 0
+  hasShotgun: 0
+  usingShotgun: 0
+  shotgunMagSize: 6
+  shotgunAmmo: 6
+  shotgunReserve: 24
+  shotgunPellets: 8
+  shotgunSpreadAngle: 6.5
+  shotgunFireCooldown: 0.85
+  shotgunPelletDamage: 18
+  shotgunLocalPos: {x: 0.02, y: 0.04, z: 0.14}
+  shotgunLocalEuler: {x: 0, y: 0, z: 0}
+  hasRifle: 0
+  usingRifle: 0
+  rifleMagSize: 30
+  rifleAmmo: 30
+  rifleReserve: 120
+  rifleFireCooldown: 0.095
+  rifleDamage: 28
+  rifleSpreadAngle: 1.1
+  rifleLocalPos: {x: 0.02, y: 0.04, z: 0.14}
+  rifleLocalEuler: {x: 0, y: 0, z: 0}
   bulletModelRotationOffset: {x: 0, y: 90, z: 0}
   targetTag: Enemy
-  headshotTopFraction: 0.35
+  headshotTopFraction: 0.2
   critChance: 0.2
   bodyHitColor: {r: 1, g: 0, b: 0, a: 1}
   headshotColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
@@ -1506,12 +1626,12 @@ CharacterController:
   m_Enabled: 1
   serializedVersion: 3
   m_Height: 1.85
-  m_Radius: 0.3
+  m_Radius: 0.09
   m_SlopeLimit: 45
   m_StepOffset: 0.3
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 0.95, z: 0}
+  m_Center: {x: 0, y: 0.95, z: 0.03}
 --- !u!114 &1145611268
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1527,15 +1647,25 @@ MonoBehaviour:
   idleClip: {fileID: -2009470540334106424, guid: cc2f7ce0097d7254f965e77b2d1124a9, type: 3}
   walkClip: {fileID: 3094330708855449807, guid: c133e3c197c12e04a9dd23bd0966910f, type: 3}
   sprintClip: {fileID: 3094330708855449807, guid: 6deac83e30d8acd4cbb8c7d8a11545bd, type: 3}
+  jumpClip: {fileID: 0}
+  fallClip: {fileID: 0}
   gunAimClip: {fileID: -4827907205579446440, guid: ab9abdfcc752b4245af01390e382c56c, type: 3}
   gunShootClip: {fileID: 1784725619941735392, guid: 6f22fe49b5728dd4290ff718a60e712f, type: 3}
+  rifleAimClip: {fileID: -57794709565900691, guid: 84781f800961561439ffe31c702436b5, type: 3}
+  rifleShootClip: {fileID: -9223175892696770778, guid: 826e405836721cf40be3809da0dc6364, type: 3}
   upperBodyMask: {fileID: 31900000, guid: 142a22760aae7114f82e9cfc781709d0, type: 2}
   moveState: 0
   isAiming: 0
+  isRifleEquipped: 0
   isCrouching: 0
+  isClimbing: 0
+  isGrounded: 1
+  verticalSpeed: 0
+  climbVerticalInput: 0
   aimPitch: 0
   coverPeekOffset: {x: 0, y: 0}
   leftHandOffsetFromRight: {x: -0.2, y: 0, z: 0.17}
+  rifleLeftHandOffset: {x: -0.04, y: -0.02, z: 0.28}
 --- !u!114 &1145611270
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1548,10 +1678,503 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9e9a44f3ebe1a54db5b92e725895948, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
-  maxHealth: 500
-  currentHealth: 500
+  maxHealth: 100
+  currentHealth: 100
   isDead: 0
   respawnDelay: 4
+  bodyKnockbackForce: 18
+  headshotKnockbackForce: 38
+  hitFlinchAngle: 32
+  flinchRecoverySpeed: 10
+--- !u!114 &1145611272
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145611257}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c18ad156adbc114b981cb9360ff4bea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHUD
+  health: {fileID: 0}
+  controller: {fileID: 0}
+  solidTex: {fileID: 0}
+  vignetteTex: {fileID: 0}
+  delayedHealth: 0
+  lastHealth: 0
+  hitFlashAlpha: 0
+  titleStyle:
+    m_Name: 
+    m_Normal: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Hover: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Active: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Focused: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnNormal: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnHover: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnActive: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnFocused: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Border:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Margin:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Overflow:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Font: {fileID: 0}
+    m_FontSize: 0
+    m_FontStyle: 0
+    m_Alignment: 0
+    m_WordWrap: 0
+    m_RichText: 1
+    m_TextClipping: 0
+    m_ImagePosition: 0
+    m_ContentOffset: {x: 0, y: 0}
+    m_ContentSpacing: 1
+    m_FixedWidth: 0
+    m_FixedHeight: 0
+    m_ImageIsTopAligned: 0
+    m_StretchWidth: 1
+    m_StretchHeight: 0
+    m_IsSDF: 0
+  bigNumStyle:
+    m_Name: 
+    m_Normal: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Hover: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Active: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Focused: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnNormal: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnHover: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnActive: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnFocused: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Border:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Margin:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Overflow:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Font: {fileID: 0}
+    m_FontSize: 0
+    m_FontStyle: 0
+    m_Alignment: 0
+    m_WordWrap: 0
+    m_RichText: 1
+    m_TextClipping: 0
+    m_ImagePosition: 0
+    m_ContentOffset: {x: 0, y: 0}
+    m_ContentSpacing: 1
+    m_FixedWidth: 0
+    m_FixedHeight: 0
+    m_ImageIsTopAligned: 0
+    m_StretchWidth: 1
+    m_StretchHeight: 0
+    m_IsSDF: 0
+  smallStyle:
+    m_Name: 
+    m_Normal: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Hover: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Active: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Focused: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnNormal: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnHover: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnActive: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnFocused: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Border:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Margin:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Overflow:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Font: {fileID: 0}
+    m_FontSize: 0
+    m_FontStyle: 0
+    m_Alignment: 0
+    m_WordWrap: 0
+    m_RichText: 1
+    m_TextClipping: 0
+    m_ImagePosition: 0
+    m_ContentOffset: {x: 0, y: 0}
+    m_ContentSpacing: 1
+    m_FixedWidth: 0
+    m_FixedHeight: 0
+    m_ImageIsTopAligned: 0
+    m_StretchWidth: 1
+    m_StretchHeight: 0
+    m_IsSDF: 0
+  badgeStyle:
+    m_Name: 
+    m_Normal: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Hover: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Active: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Focused: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnNormal: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnHover: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnActive: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnFocused: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Border:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Margin:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Overflow:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Font: {fileID: 0}
+    m_FontSize: 0
+    m_FontStyle: 0
+    m_Alignment: 0
+    m_WordWrap: 0
+    m_RichText: 1
+    m_TextClipping: 0
+    m_ImagePosition: 0
+    m_ContentOffset: {x: 0, y: 0}
+    m_ContentSpacing: 1
+    m_FixedWidth: 0
+    m_FixedHeight: 0
+    m_ImageIsTopAligned: 0
+    m_StretchWidth: 1
+    m_StretchHeight: 0
+    m_IsSDF: 0
+  centerStyle:
+    m_Name: 
+    m_Normal: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Hover: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Active: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Focused: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnNormal: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnHover: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnActive: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_OnFocused: {m_Background: {fileID: 0}, m_ScaledBackgrounds: []
+, m_TextColor:
+        r: 0
+        g: 0
+        b: 0
+        a: 1
+}
+    m_Border:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Margin:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Padding:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Overflow:
+      m_Left: 0
+      m_Right: 0
+      m_Top: 0
+      m_Bottom: 0
+    m_Font: {fileID: 0}
+    m_FontSize: 0
+    m_FontStyle: 0
+    m_Alignment: 0
+    m_WordWrap: 0
+    m_RichText: 1
+    m_TextClipping: 0
+    m_ImagePosition: 0
+    m_ContentOffset: {x: 0, y: 0}
+    m_ContentSpacing: 1
+    m_FixedWidth: 0
+    m_FixedHeight: 0
+    m_ImageIsTopAligned: 0
+    m_StretchWidth: 1
+    m_StretchHeight: 0
+    m_IsSDF: 0
 --- !u!1001 &1235883441
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1570,7 +2193,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -29.68
+      value: -35.19
       objectReference: {fileID: 0}
     - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
       propertyPath: m_LocalRotation.w
@@ -1643,201 +2266,18 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 386676470}
   m_SourcePrefab: {fileID: 100100000, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
---- !u!1001 &1439197787
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -7.89
-      objectReference: {fileID: 0}
-    - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.184
-      objectReference: {fileID: 0}
-    - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -14.64
-      objectReference: {fileID: 0}
-    - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2680243058665311739, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_Name
-      value: EnemySoldier (3)
-      objectReference: {fileID: 0}
-    - target: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_TagString
-      value: Enemy
-      objectReference: {fileID: 0}
-    - target: {fileID: 4352655516598830759, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 83fe6123668dd1643ba8173149bf655f, type: 2}
-    - target: {fileID: 6283105611539688387, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: m_Enabled
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8714822262362180343, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 83fe6123668dd1643ba8173149bf655f, type: 2}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: 6178145010036707286, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 371113759}
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1916184823}
-    - targetCorrespondingSourceObject: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1916184822}
-    - targetCorrespondingSourceObject: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1916184821}
-    - targetCorrespondingSourceObject: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1916184820}
-    - targetCorrespondingSourceObject: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1916184819}
-  m_SourcePrefab: {fileID: 100100000, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
---- !u!4 &1653765488 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 6178145010036707286, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-  m_PrefabInstance: {fileID: 1235883441}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &1906972760 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 6178145010036707286, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-  m_PrefabInstance: {fileID: 1439197787}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &1916184818 stripped
+--- !u!1 &1512508161 stripped
 GameObject:
-  m_CorrespondingSourceObject: {fileID: 3348974364631734081, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
-  m_PrefabInstance: {fileID: 1439197787}
+  m_CorrespondingSourceObject: {fileID: 1047368727181073927, guid: cece4cd6a2006c14a8dfb5797b8c2b57, type: 3}
+  m_PrefabInstance: {fileID: 609424096}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1916184819
-MonoBehaviour:
+--- !u!65 &1512508165
+BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1916184818}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 50d66eda9797df24db3d12d9ce7314ad, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EnemyAI
-  playerTarget: {fileID: 0}
-  bulletPrefab: {fileID: -6689036041284674117, guid: 98e224bc6cde7164dbf8bf05ae3bc569, type: 3}
-  gunMuzzle: {fileID: 371113759}
-  detectRange: 35
-  preferredCombatRange: 14
-  coverSearchRadius: 14
-  moveSpeed: 3.2
-  sprintSpeed: 5.8
-  peekStepDistance: 0.28
-  fireCooldown: 0.45
-  bulletSpeed: 130
-  bulletScale: 0.03
-  aimSpread: 0.045
-  bulletModelRotationOffset: {x: 0, y: 90, z: 0}
---- !u!114 &1916184820
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1916184818}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b9e9a44f3ebe1a54db5b92e725895948, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Health
-  maxHealth: 100
-  currentHealth: 0
-  isDead: 0
-  respawnDelay: 4
---- !u!114 &1916184821
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1916184818}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b9e9a44f3ebe1a54db5b92e725895948, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Health
-  maxHealth: 100
-  currentHealth: 100
-  isDead: 0
-  respawnDelay: 4
---- !u!114 &1916184822
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1916184818}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4f50b8ff60f565f458c156e31f7fb9e1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SoldierAnimations
-  idleClip: {fileID: -2009470540334106424, guid: cc2f7ce0097d7254f965e77b2d1124a9, type: 3}
-  walkClip: {fileID: 3094330708855449807, guid: c133e3c197c12e04a9dd23bd0966910f, type: 3}
-  sprintClip: {fileID: 3094330708855449807, guid: 6deac83e30d8acd4cbb8c7d8a11545bd, type: 3}
-  gunAimClip: {fileID: -4827907205579446440, guid: ab9abdfcc752b4245af01390e382c56c, type: 3}
-  gunShootClip: {fileID: 1784725619941735392, guid: 6f22fe49b5728dd4290ff718a60e712f, type: 3}
-  upperBodyMask: {fileID: 31900000, guid: 142a22760aae7114f82e9cfc781709d0, type: 2}
-  moveState: 0
-  isAiming: 0
-  isCrouching: 0
-  aimPitch: 0
-  coverPeekOffset: {x: 0, y: 0}
-  leftHandOffsetFromRight: {x: -0.2, y: 0, z: 0.17}
---- !u!143 &1916184823
-CharacterController:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1916184818}
+  m_GameObject: {fileID: 1512508161}
   m_Material: {fileID: 0}
   m_IncludeLayers:
     serializedVersion: 2
@@ -1846,16 +2286,17 @@ CharacterController:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
+  m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Height: 1.85
-  m_Radius: 0.3
-  m_SlopeLimit: 45
-  m_StepOffset: 0.3
-  m_SkinWidth: 0.08
-  m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 0.95, z: 0}
+  m_Size: {x: 0.7414157, y: 16.366695, z: 4.361006}
+  m_Center: {x: 0.10026434, y: -1.2152367, z: -0.15278363}
+--- !u!4 &1653765488 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6178145010036707286, guid: a98ece6c71b27f84c9d6a9cf1f8122db, type: 3}
+  m_PrefabInstance: {fileID: 1235883441}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2035733363
 GameObject:
   m_ObjectHideFlags: 0
@@ -1921,7 +2362,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: ebdde5ac9841c3a4f9295d7f9c6e9bf2, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1978,9 +2419,9 @@ SceneRoots:
   - {fileID: 998387719}
   - {fileID: 262028590}
   - {fileID: 1235883441}
-  - {fileID: 1439197787}
   - {fileID: 2035733367}
   - {fileID: 1140344857}
   - {fileID: 1007579040}
   - {fileID: 1090288731}
   - {fileID: 280321150}
+  - {fileID: 609424096}

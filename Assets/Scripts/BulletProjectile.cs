@@ -3,11 +3,13 @@ using UnityEngine;
 public class BulletProjectile : MonoBehaviour
 {
     public Vector3 direction;
+    public Vector3 modelRotationOffset = new Vector3(90f, 0f, 0f);
     public float speed = 180f;
     public float gravityDrop = 0f;
     public float airDrag = 0f;
     public float maxLifeTime = 4f;
     public float baseDamage = 25f;
+    public float nearMissRadius = 2.2f;
     public Transform owner;
     public TPSCamera tpsCamera;
     public string targetTag = "Enemy";
@@ -23,11 +25,14 @@ public class BulletProjectile : MonoBehaviour
     private Vector3 velocity;
     private float spawnTime;
     private bool hasImpacted;
+    private bool triggeredNearMiss;
 
     void Start()
     {
         spawnTime = Time.time;
         velocity = direction.normalized * speed;
+        if (velocity.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.LookRotation(velocity.normalized) * Quaternion.Euler(modelRotationOffset);
     }
 
     void Update()
@@ -49,7 +54,7 @@ public class BulletProjectile : MonoBehaviour
         if (dist <= 0.0001f) return;
 
         Vector3 moveDir = stepVec / dist;
-        transform.rotation = Quaternion.LookRotation(moveDir) * Quaternion.Euler(90f, 0f, 0f);
+        transform.rotation = Quaternion.LookRotation(moveDir) * Quaternion.Euler(modelRotationOffset);
 
         RaycastHit[] hits = Physics.RaycastAll(startPos, moveDir, dist);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
@@ -61,7 +66,33 @@ public class BulletProjectile : MonoBehaviour
             return;
         }
 
+        CheckNearMissPlayer(startPos, endPos);
         transform.position = endPos;
+    }
+
+    private void CheckNearMissPlayer(Vector3 segStart, Vector3 segEnd)
+    {
+        if (triggeredNearMiss || targetTag != "Player") return;
+
+        var player = FindAnyObjectByType<SoldierTPSController>();
+        if (!player || (owner != null && (player.transform == owner || player.transform.IsChildOf(owner)))) return;
+
+        Vector3 headPos = player.transform.position + Vector3.up * 1.45f;
+        Vector3 seg = segEnd - segStart;
+        float segLenSq = seg.sqrMagnitude;
+        float t = segLenSq > 0.0001f ? Mathf.Clamp01(Vector3.Dot(headPos - segStart, seg) / segLenSq) : 0f;
+        Vector3 closestPt = segStart + seg * t;
+        float distToHead = Vector3.Distance(closestPt, headPos);
+
+        if (distToHead <= nearMissRadius)
+        {
+            triggeredNearMiss = true;
+            float closeness = 1f - Mathf.Clamp01(distToHead / nearMissRadius);
+            CombatAudio.PlayNearMiss(closestPt, closeness);
+
+            var cam = Camera.main ? Camera.main.GetComponent<TPSCamera>() : null;
+            if (cam) cam.TriggerNearMissEffect(closeness);
+        }
     }
 
     private void HandleImpact(Collider hitCol, Vector3 hitPoint, Vector3 hitNormal, Transform hitTransform, Vector3 impactVel)
@@ -71,6 +102,7 @@ public class BulletProjectile : MonoBehaviour
 
         Health hp = hitCol.GetComponentInParent<Health>();
         bool isTarget = hp != null || hitCol.CompareTag(targetTag) || hitTransform.root.CompareTag(targetTag);
+        CombatAudio.PlayImpact(hitPoint, isTarget);
 
         if (isTarget)
         {
