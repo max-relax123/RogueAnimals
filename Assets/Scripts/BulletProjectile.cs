@@ -3,12 +3,15 @@ using UnityEngine;
 public class BulletProjectile : MonoBehaviour
 {
     public Vector3 direction;
-    public float speed = 160f;
-    public float maxLifeTime = 2f;
+    public float speed = 180f;
+    public float gravityDrop = 0f;
+    public float airDrag = 0f;
+    public float maxLifeTime = 4f;
+    public float baseDamage = 25f;
     public Transform owner;
     public TPSCamera tpsCamera;
     public string targetTag = "Enemy";
-    public float headshotTopFraction = 0.05f;
+    public float headshotTopFraction = 0.08f;
     public float critChance = 0.25f;
     public Color bodyHitColor = Color.red;
     public Color headshotColor = Color.yellow;
@@ -17,91 +20,113 @@ public class BulletProjectile : MonoBehaviour
     public Material particleMat;
     public Material bloodMarkMat;
 
+    private Vector3 velocity;
     private float spawnTime;
+    private bool hasImpacted;
 
     void Start()
     {
         spawnTime = Time.time;
+        velocity = direction.normalized * speed;
     }
 
     void Update()
     {
+        if (hasImpacted) return;
+
         if (Time.time - spawnTime >= maxLifeTime)
         {
             Destroy(gameObject);
             return;
         }
 
-        float step = speed * Time.deltaTime;
-        RaycastHit[] hits = Physics.RaycastAll(transform.position, direction, step);
+        if (gravityDrop > 0f) velocity += Vector3.down * (gravityDrop * Time.deltaTime);
+
+        Vector3 startPos = transform.position;
+        Vector3 endPos = startPos + velocity * Time.deltaTime;
+        Vector3 stepVec = endPos - startPos;
+        float dist = stepVec.magnitude;
+        if (dist <= 0.0001f) return;
+
+        Vector3 moveDir = stepVec / dist;
+        transform.rotation = Quaternion.LookRotation(moveDir) * Quaternion.Euler(90f, 0f, 0f);
+
+        RaycastHit[] hits = Physics.RaycastAll(startPos, moveDir, dist);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
         foreach (RaycastHit hit in hits)
         {
-            if (owner != null && (hit.transform == owner || hit.transform.IsChildOf(owner)))
-            {
-                continue;
-            }
-
-            if (hit.collider.CompareTag(targetTag) || hit.transform.root.CompareTag(targetTag))
-            {
-                Bounds bounds = hit.collider.bounds;
-                float headThresholdY = bounds.max.y - (bounds.size.y * headshotTopFraction);
-                bool isHeadshot = hit.point.y >= headThresholdY;
-                bool isCrit = !isHeadshot && Random.value <= critChance;
-
-                Color crosshairHitColor = bodyHitColor;
-                if (isHeadshot) crosshairHitColor = headshotColor;
-                else if (isCrit) crosshairHitColor = critHitColor;
-
-                if (tpsCamera != null)
-                {
-                    tpsCamera.TriggerHitMarker(crosshairHitColor);
-                }
-
-                SpawnBloodEffect(hit.point, hit.normal, isHeadshot || isCrit);
-                SpawnBloodMark(hit.point, hit.normal, hit.transform);
-            }
-
-            Destroy(gameObject);
+            if (owner != null && (hit.transform == owner || hit.transform.IsChildOf(owner))) continue;
+            HandleImpact(hit.collider, hit.point, hit.normal, hit.transform, velocity);
             return;
         }
 
-        transform.position += direction * step;
+        transform.position = endPos;
     }
 
-    private void SpawnBloodEffect(Vector3 position, Vector3 normal, bool largeBurst)
+    private void HandleImpact(Collider hitCol, Vector3 hitPoint, Vector3 hitNormal, Transform hitTransform, Vector3 impactVel)
     {
-        GameObject fx = new GameObject("BloodHitEffect");
+        if (hasImpacted) return;
+        hasImpacted = true;
+
+        Health hp = hitCol.GetComponentInParent<Health>();
+        bool isTarget = hp != null || hitCol.CompareTag(targetTag) || hitTransform.root.CompareTag(targetTag);
+
+        if (isTarget)
+        {
+            Bounds bounds = hitCol.bounds;
+            float headThresholdY = bounds.max.y - (bounds.size.y * headshotTopFraction);
+            bool isHeadshot = hitPoint.y >= headThresholdY;
+            bool isCrit = !isHeadshot && Random.value <= critChance;
+
+            Color crosshairHitColor = isHeadshot ? headshotColor : (isCrit ? critHitColor : bodyHitColor);
+            if (tpsCamera != null) tpsCamera.TriggerHitMarker(crosshairHitColor);
+
+            if (hp != null)
+            {
+                float dmg = baseDamage * (isHeadshot ? 4f : (isCrit ? 2f : 1f));
+                hp.TakeDamage(dmg, hitPoint, impactVel.normalized);
+            }
+
+            SpawnImpactParticles(hitPoint, hitNormal, bloodParticleColor, isHeadshot || isCrit ? 22 : 12);
+            SpawnBloodMark(hitPoint, hitNormal, hitTransform);
+        }
+        else
+        {
+            SpawnImpactParticles(hitPoint, hitNormal, new Color(1f, 0.82f, 0.35f, 1f), 8);
+        }
+
+        Destroy(gameObject);
+    }
+
+    private void SpawnImpactParticles(Vector3 position, Vector3 normal, Color color, int count)
+    {
+        var fx = new GameObject("BulletImpactEffect");
         fx.transform.position = position + normal * 0.02f;
         fx.transform.rotation = Quaternion.LookRotation(normal);
 
-        ParticleSystem ps = fx.AddComponent<ParticleSystem>();
+        var ps = fx.AddComponent<ParticleSystem>();
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
         var main = ps.main;
         main.duration = 0.25f;
         main.loop = false;
-        main.startLifetime = largeBurst ? 0.35f : 0.25f;
-        main.startSpeed = largeBurst ? 4.5f : 3f;
-        main.startSize = largeBurst ? 0.14f : 0.09f;
-        main.startColor = bloodParticleColor;
-        main.gravityModifier = 0.6f;
+        main.startLifetime = 0.28f;
+        main.startSpeed = 3.8f;
+        main.startSize = 0.1f;
+        main.startColor = color;
+        main.gravityModifier = 0.65f;
 
         var emission = ps.emission;
         emission.rateOverTime = 0f;
-        emission.SetBursts(new ParticleSystem.Burst[] {
-            new ParticleSystem.Burst(0f, largeBurst ? (short)22 : (short)12)
-        });
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Cone;
         shape.angle = 35f;
         shape.radius = 0.02f;
 
-        ParticleSystemRenderer renderer = fx.GetComponent<ParticleSystemRenderer>();
-        renderer.material = particleMat;
-
+        fx.GetComponent<ParticleSystemRenderer>().material = particleMat;
         ps.Play();
         Destroy(fx, 1f);
     }
@@ -118,10 +143,9 @@ public class BulletProjectile : MonoBehaviour
         mark.transform.localScale = new Vector3(size, size, 1f);
         mark.transform.SetParent(hitTarget, true);
 
-        MeshRenderer mr = mark.GetComponent<MeshRenderer>();
+        var mr = mark.GetComponent<MeshRenderer>();
         mr.material = bloodMarkMat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
         Destroy(mark, 15f);
     }
 }

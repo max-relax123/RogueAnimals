@@ -8,12 +8,13 @@ using UnityEditor;
 [RequireComponent(typeof(Animator))]
 public class SoldierAnimations : MonoBehaviour
 {
-    public AnimationClip idleClip, walkClip, sprintClip, crouchIdleClip, crouchWalkClip, gunAimClip, gunShootClip;
+    public AnimationClip idleClip, walkClip, sprintClip, gunAimClip, gunShootClip;
     public AvatarMask upperBodyMask;
     public float moveState;
     public bool isAiming;
     public bool isCrouching;
     public float aimPitch;
+    public Vector2 coverPeekOffset;
     public Vector3 leftHandOffsetFromRight = new Vector3(-0.02f, -0.04f, 0.04f);
 
     private Animator animator;
@@ -22,7 +23,9 @@ public class SoldierAnimations : MonoBehaviour
     private AnimationMixerPlayable baseMixer, upperMixer;
     private AnimationClipPlayable shootPlayable;
     private float currentMoveState, aimBlend, crouchBlend, shootTimer, backShootTimer;
+    private Vector2 currentPeek;
     private Transform hipsBone, spineBone, chestBone, rightUpperArm, rightLowerArm, rightHand;
+    private Transform leftUpperLeg, leftLowerLeg, leftFoot, rightUpperLeg, rightLowerLeg, rightFoot;
 
 #if UNITY_EDITOR
     void Reset() => AutoFindAssets();
@@ -41,8 +44,6 @@ public class SoldierAnimations : MonoBehaviour
                 if (!idleClip && (l.Contains("militaryidle01") || l == "humanm@idle01")) idleClip = clip;
                 else if (!walkClip && l.Contains("walk") && l.Contains("forward") && !l.Contains("gun") && !l.Contains("rifle") && !l.Contains("crouch")) walkClip = clip;
                 else if (!sprintClip && (l.Contains("sprint") || l.Contains("run")) && l.Contains("forward") && !l.Contains("gun") && !l.Contains("rifle") && !l.Contains("crouch")) sprintClip = clip;
-                else if (!crouchIdleClip && l.Contains("crouch") && l.Contains("idle") && !l.Contains("gun") && !l.Contains("rifle")) crouchIdleClip = clip;
-                else if (!crouchWalkClip && l.Contains("crouch") && l.Contains("walk") && l.Contains("forward") && !l.Contains("gun") && !l.Contains("rifle")) crouchWalkClip = clip;
                 else if (!gunAimClip && l.Contains("gun") && l.Contains("aim") && !l.Contains("precise") && !l.Contains("dual")) gunAimClip = clip;
                 else if (!gunShootClip && l.Contains("gun") && l.Contains("shoot01") && !l.Contains("precise") && !l.Contains("dual")) gunShootClip = clip;
             }
@@ -70,8 +71,6 @@ public class SoldierAnimations : MonoBehaviour
                 if (!idleClip && (l.Contains("militaryidle01") || l.Contains("idle01"))) idleClip = clip;
                 if (!walkClip && l.Contains("walk") && l.Contains("forward") && !l.Contains("crouch")) walkClip = clip;
                 if (!sprintClip && (l.Contains("sprint") || l.Contains("run")) && l.Contains("forward")) sprintClip = clip;
-                if (!crouchIdleClip && l.Contains("crouch") && l.Contains("idle")) crouchIdleClip = clip;
-                if (!crouchWalkClip && l.Contains("crouch") && l.Contains("walk") && l.Contains("forward")) crouchWalkClip = clip;
                 if (!gunAimClip && l.Contains("gun") && l.Contains("aim") && !l.Contains("precise") && !l.Contains("dual")) gunAimClip = clip;
                 if (!gunShootClip && l.Contains("gun") && l.Contains("shoot") && !l.Contains("precise") && !l.Contains("dual")) gunShootClip = clip;
             }
@@ -83,6 +82,12 @@ public class SoldierAnimations : MonoBehaviour
         rightUpperArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
         rightLowerArm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
         rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+        leftUpperLeg = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+        leftLowerLeg = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+        leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+        rightUpperLeg = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+        rightLowerLeg = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+        rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
 
         animator.runtimeAnimatorController = null;
         animator.applyRootMotion = false;
@@ -91,12 +96,10 @@ public class SoldierAnimations : MonoBehaviour
         graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
         layerMixer = AnimationLayerMixerPlayable.Create(graph, 2);
 
-        baseMixer = AnimationMixerPlayable.Create(graph, 5);
+        baseMixer = AnimationMixerPlayable.Create(graph, 3);
         if (idleClip) graph.Connect(AnimationClipPlayable.Create(graph, idleClip), 0, baseMixer, 0);
         if (walkClip) graph.Connect(AnimationClipPlayable.Create(graph, walkClip), 0, baseMixer, 1);
         if (sprintClip ?? walkClip) graph.Connect(AnimationClipPlayable.Create(graph, sprintClip ?? walkClip), 0, baseMixer, 2);
-        if (crouchIdleClip ?? idleClip) graph.Connect(AnimationClipPlayable.Create(graph, crouchIdleClip ?? idleClip), 0, baseMixer, 3);
-        if (crouchWalkClip ?? walkClip) graph.Connect(AnimationClipPlayable.Create(graph, crouchWalkClip ?? walkClip), 0, baseMixer, 4);
         baseMixer.SetInputWeight(0, 1f);
         graph.Connect(baseMixer, 0, layerMixer, 0);
         layerMixer.SetInputWeight(0, 1f);
@@ -133,21 +136,11 @@ public class SoldierAnimations : MonoBehaviour
     {
         currentMoveState = Mathf.MoveTowards(currentMoveState, moveState, 10f * Time.deltaTime);
         crouchBlend = Mathf.MoveTowards(crouchBlend, isCrouching ? 1f : 0f, 10f * Time.deltaTime);
+        currentPeek = Vector2.MoveTowards(currentPeek, coverPeekOffset, 12f * Time.deltaTime);
 
-        float standWeight = 1f - crouchBlend;
-        float wIdle = Mathf.Clamp01(1f - currentMoveState) * standWeight;
-        float wWalk = Mathf.Clamp01(1f - Mathf.Abs(currentMoveState - 1f)) * standWeight;
-        float wSprint = Mathf.Clamp01(currentMoveState - 1f) * standWeight;
-
-        float crouchMove = Mathf.Clamp01(currentMoveState);
-        float wCrouchIdle = (1f - crouchMove) * crouchBlend;
-        float wCrouchWalk = crouchMove * crouchBlend;
-
-        baseMixer.SetInputWeight(0, wIdle);
-        baseMixer.SetInputWeight(1, wWalk);
-        baseMixer.SetInputWeight(2, wSprint);
-        baseMixer.SetInputWeight(3, wCrouchIdle);
-        baseMixer.SetInputWeight(4, wCrouchWalk);
+        baseMixer.SetInputWeight(0, Mathf.Clamp01(1f - currentMoveState));
+        baseMixer.SetInputWeight(1, Mathf.Clamp01(1f - Mathf.Abs(currentMoveState - 1f)));
+        baseMixer.SetInputWeight(2, Mathf.Clamp01(currentMoveState - 1f));
 
         aimBlend = Mathf.MoveTowards(aimBlend, isAiming ? 1f : 0f, 12f * Time.deltaTime);
         float shootWeight = shootTimer > 0f ? Mathf.Clamp01((shootTimer -= Time.deltaTime) / 0.18f) : 0f;
@@ -160,16 +153,24 @@ public class SoldierAnimations : MonoBehaviour
 
     void LateUpdate()
     {
-        if (crouchBlend > 0.001f && !crouchIdleClip && hipsBone)
+        if (crouchBlend > 0.001f && hipsBone && leftUpperLeg && leftLowerLeg && rightUpperLeg && rightLowerLeg)
         {
-            hipsBone.position -= Vector3.up * (0.42f * crouchBlend);
+            hipsBone.position -= Vector3.up * (0.46f * crouchBlend);
+            if (spineBone) spineBone.Rotate(transform.right, 16f * crouchBlend, Space.World);
+            leftUpperLeg.Rotate(transform.right, -64f * crouchBlend, Space.World);
+            leftLowerLeg.Rotate(transform.right, 108f * crouchBlend, Space.World);
+            if (leftFoot) leftFoot.Rotate(transform.right, -44f * crouchBlend, Space.World);
+            rightUpperLeg.Rotate(transform.right, -54f * crouchBlend, Space.World);
+            rightLowerLeg.Rotate(transform.right, 96f * crouchBlend, Space.World);
+            if (rightFoot) rightFoot.Rotate(transform.right, -42f * crouchBlend, Space.World);
         }
 
-        if (Camera.main)
+        if (Camera.main && GetComponent<SoldierTPSController>() != null)
         {
             float p = Camera.main.transform.eulerAngles.x;
             aimPitch = p > 180f ? p - 360f : p;
         }
+
 
         float shootWeight = shootTimer > 0f ? Mathf.Clamp01(shootTimer / 0.18f) : 0f;
         float activeAim = backShootTimer > 0f ? 0f : Mathf.Max(aimBlend, shootWeight);
@@ -177,8 +178,20 @@ public class SoldierAnimations : MonoBehaviour
         if (activeAim > 0.001f)
         {
             float pitch = Mathf.Clamp(aimPitch, -70f, 75f) * activeAim;
-            if (spineBone) spineBone.Rotate(transform.right, pitch * 0.45f, Space.World);
-            if (chestBone) chestBone.Rotate(transform.right, pitch * 0.55f, Space.World);
+            if (spineBone)
+            {
+                spineBone.Rotate(transform.right, pitch * 0.45f, Space.World);
+                spineBone.Rotate(transform.forward, -22f * currentPeek.x * activeAim, Space.World);
+            }
+            if (chestBone)
+            {
+                chestBone.Rotate(transform.right, pitch * 0.55f - 14f * currentPeek.y * activeAim, Space.World);
+                chestBone.Rotate(transform.forward, -16f * currentPeek.x * activeAim, Space.World);
+            }
+            if (rightUpperArm && currentPeek.y > 0.01f)
+            {
+                rightUpperArm.Rotate(transform.right, -18f * currentPeek.y * activeAim, Space.World);
+            }
 
             Transform lUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             Transform lLower = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
