@@ -74,7 +74,7 @@ public class BulletProjectile : MonoBehaviour
     {
         if (triggeredNearMiss || targetTag != "Player") return;
 
-        var player = FindAnyObjectByType<SoldierTPSController>();
+        var player = FindAnyObjectByType<TPSController>();
         if (!player || (owner != null && (player.transform == owner || player.transform.IsChildOf(owner)))) return;
 
         Vector3 headPos = player.transform.position + Vector3.up * 1.45f;
@@ -104,6 +104,21 @@ public class BulletProjectile : MonoBehaviour
         bool isTarget = hp != null || hitCol.CompareTag(targetTag) || hitTransform.root.CompareTag(targetTag);
         CombatAudio.PlayImpact(hitPoint, isTarget);
 
+        var rm = RogueliteManager.Instance;
+        bool isPlayerBullet = owner != null && owner.GetComponent<TPSController>() != null;
+
+        if (isPlayerBullet && rm != null && rm.HasPower(RunPowerType.ExplosiveRounds))
+        {
+            SpawnImpactParticles(hitPoint, hitNormal, new Color(1f, 0.55f, 0.1f, 1f), 20);
+            foreach (Collider col in Physics.OverlapSphere(hitPoint, 3.2f))
+            {
+                if (owner != null && (col.transform == owner || col.transform.IsChildOf(owner))) continue;
+                Health areaHp = col.GetComponentInParent<Health>();
+                if (areaHp && areaHp != hp && !areaHp.isDead)
+                    areaHp.TakeDamage(baseDamage * 0.5f, hitPoint, (col.transform.position - hitPoint).normalized);
+            }
+        }
+
         if (isTarget)
         {
             Bounds bounds = hitCol.bounds;
@@ -114,10 +129,35 @@ public class BulletProjectile : MonoBehaviour
             Color crosshairHitColor = isHeadshot ? headshotColor : (isCrit ? critHitColor : bodyHitColor);
             if (tpsCamera != null) tpsCamera.TriggerHitMarker(crosshairHitColor);
 
+            float dmg = baseDamage * (isHeadshot ? 3f : (isCrit ? 2f : 1f));
             if (hp != null)
             {
-                float dmg = baseDamage * (isHeadshot ? 4f : (isCrit ? 2f : 1f));
                 hp.TakeDamage(dmg, hitPoint, impactVel.normalized);
+            }
+
+            if (isPlayerBullet && rm != null)
+            {
+                if (rm.HasPower(RunPowerType.Vampirism) && owner != null)
+                {
+                    Health ownerHp = owner.GetComponent<Health>();
+                    if (ownerHp && !ownerHp.isDead)
+                        ownerHp.currentHealth = Mathf.Min(ownerHp.maxHealth, ownerHp.currentHealth + dmg * 0.12f);
+                }
+
+                if (rm.HasPower(RunPowerType.ChainLightning))
+                {
+                    foreach (Collider col in Physics.OverlapSphere(hitPoint, 4.5f))
+                    {
+                        if (owner != null && (col.transform == owner || col.transform.IsChildOf(owner))) continue;
+                        Health chainHp = col.GetComponentInParent<Health>();
+                        if (chainHp && chainHp != hp && !chainHp.isDead)
+                        {
+                            chainHp.TakeDamage(dmg * 0.45f, col.transform.position, Vector3.up);
+                            SpawnImpactParticles(col.transform.position + Vector3.up, Vector3.up, Color.cyan, 10);
+                            break;
+                        }
+                    }
+                }
             }
 
             SpawnImpactParticles(hitPoint, hitNormal, bloodParticleColor, isHeadshot || isCrit ? 22 : 12);

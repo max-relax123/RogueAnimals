@@ -14,6 +14,7 @@ public class RiflePickup : MonoBehaviour
     private Vector3 basePos;
     private GameObject visualInstance;
     private bool collected;
+
 #if UNITY_EDITOR
     void Reset() => AutoFindRifle();
     void OnValidate() { if (!riflePrefab) AutoFindRifle(); }
@@ -31,6 +32,7 @@ public class RiflePickup : MonoBehaviour
         }
     }
 #endif
+
     void Start()
     {
         basePos = transform.position;
@@ -42,13 +44,14 @@ public class RiflePickup : MonoBehaviour
             foreach (Collider c in visualInstance.GetComponentsInChildren<Collider>()) Destroy(c);
         }
     }
+
     void Update()
     {
         if (collected) return;
 
         transform.Rotate(Vector3.up, spinSpeed * Time.deltaTime, Space.World);
         transform.position = basePos + Vector3.up * (Mathf.Sin(Time.time * 3f) * bobAmplitude);
-        var player = FindAnyObjectByType<SoldierTPSController>();
+        var player = FindAnyObjectByType<TPSController>();
         if (player && Vector3.Distance(transform.position, player.transform.position + Vector3.up * 1f) <= pickupRadius)
         {
             collected = true;
