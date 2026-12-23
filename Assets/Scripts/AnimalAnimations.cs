@@ -9,7 +9,7 @@ using UnityEditor;
 public class AnimalAnimations : MonoBehaviour
 {
     public AnimationClip idleClip, walkClip, jumpClip, fallClip;
-    public Transform bodyAimBone;
+    public Transform bodyAimBone, leftFlipperBone, rightFlipperBone;
     public float moveState;
     public bool isAiming;
     public bool isRifleEquipped;
@@ -18,6 +18,8 @@ public class AnimalAnimations : MonoBehaviour
     public bool isInCover;
     public bool isLowCover;
     public bool isPeekingCover;
+    public bool isReloading;
+    public float reloadProgress;
     public float coverMoveDir;
     public bool isGrounded = true;
     public float verticalSpeed;
@@ -31,7 +33,7 @@ public class AnimalAnimations : MonoBehaviour
     private PlayableGraph graph;
     private AnimationMixerPlayable baseMixer;
     private AnimationClipPlayable walkPlayable, jumpPlayable;
-    private float currentMoveState, crouchBlend, airBlend, coverBlend, peekBlend, shootTimer, waddlePhase, waddleWeight;
+    private float currentMoveState, crouchBlend, airBlend, coverBlend, peekBlend, reloadBlend, throwTimer, waddlePhase, waddleWeight;
     private bool wasGrounded = true;
     private Vector3 defaultBodyLocalScale = Vector3.one;
 
@@ -79,16 +81,19 @@ public class AnimalAnimations : MonoBehaviour
             }
         }
 
-        if (!bodyAimBone)
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
         {
-            foreach (Transform t in GetComponentsInChildren<Transform>(true))
+            if (t == transform) continue;
+            string n = t.name.ToLower();
+            if (!bodyAimBone && (n.Contains("spine") || n.Contains("chest") || n.Contains("body") || n.Contains("torso")))
+                bodyAimBone = t;
+
+            if ((n.Contains("wing") || n.Contains("flipper") || n.Contains("upper_arm") || n.Contains("arm")) && !n.Contains("mch") && !n.Contains("org"))
             {
-                string n = t.name.ToLower();
-                if (t != transform && (n.Contains("spine") || n.Contains("chest") || n.Contains("body") || n.Contains("torso")))
-                {
-                    bodyAimBone = t;
-                    break;
-                }
+                if (!leftFlipperBone && (n.EndsWith(".l") || n.Contains("_l") || n.Contains("left")))
+                    leftFlipperBone = t;
+                else if (!rightFlipperBone && (n.EndsWith(".r") || n.Contains("_r") || n.Contains("right")))
+                    rightFlipperBone = t;
             }
         }
 
@@ -140,6 +145,7 @@ public class AnimalAnimations : MonoBehaviour
         airBlend = Mathf.MoveTowards(airBlend, inAir ? 1f : 0f, 16f * Time.deltaTime);
         coverBlend = Mathf.MoveTowards(coverBlend, isInCover ? 1f : 0f, 14f * Time.deltaTime);
         peekBlend = Mathf.MoveTowards(peekBlend, (isInCover && isPeekingCover) ? 1f : 0f, 14f * Time.deltaTime);
+        reloadBlend = Mathf.MoveTowards(reloadBlend, isReloading ? 1f : 0f, 14f * Time.deltaTime);
 
         float walkBlend = Mathf.Clamp01(currentMoveState);
         if (walkPlayable.IsValid())
@@ -156,7 +162,7 @@ public class AnimalAnimations : MonoBehaviour
         baseMixer.SetInputWeight(1, walkBlend * groundWeight);
         baseMixer.SetInputWeight(2, airBlend);
 
-        bool shouldWaddle = walkBlend > 0.05f && !inAir;
+        bool shouldWaddle = walkBlend > 0.05f && !inAir && !isReloading;
         waddleWeight = Mathf.MoveTowards(waddleWeight, shouldWaddle ? 1f : 0f, 14f * Time.deltaTime);
         if (waddleWeight > 0.01f)
         {
@@ -168,7 +174,7 @@ public class AnimalAnimations : MonoBehaviour
             waddlePhase = 0f;
         }
 
-        if (shootTimer > 0f) shootTimer -= Time.deltaTime;
+        if (throwTimer > 0f) throwTimer -= Time.deltaTime;
     }
 
     void LateUpdate()
@@ -179,32 +185,60 @@ public class AnimalAnimations : MonoBehaviour
             aimPitch = p > 180f ? p - 360f : p;
         }
 
-        if (!bodyAimBone) return;
+        float throwNorm = throwTimer > 0f ? 1f - Mathf.Clamp01(throwTimer / 0.24f) : 0f;
+        float scoopWave = isReloading ? Mathf.Sin(Mathf.Clamp01(reloadProgress) * Mathf.PI) : 0f;
+        float scoopGather = isReloading ? Mathf.Sin(reloadProgress * Mathf.PI * 4f) * 0.25f : 0f;
 
-        float recoil = shootTimer > 0f ? Mathf.Clamp01(shootTimer / 0.16f) : 0f;
-        float pitch = (isAiming || isRifleEquipped || recoil > 0f) ? Mathf.Clamp(aimPitch, -40f, 40f) : 0f;
-        float recoilPitch = -12f * recoil;
+        if (bodyAimBone)
+        {
+            float pitch = (isAiming || throwTimer > 0f) && !isReloading ? Mathf.Clamp(aimPitch, -40f, 40f) : 0f;
+            float throwTorsoTwist = throwTimer > 0f ? Mathf.Lerp(-22f, 24f, throwNorm) : 0f;
+            float throwTorsoPitch = throwTimer > 0f ? Mathf.Lerp(-12f, 16f, throwNorm) : 0f;
 
-        float sprintBoost = Mathf.Lerp(0.45f, 0.85f, Mathf.Clamp01(currentMoveState - 1f));
-        float waddleZ = Mathf.Sin(waddlePhase) * waddleRollAngle * waddleWeight * sprintBoost;
-        float waddleForward = Mathf.Abs(Mathf.Cos(waddlePhase)) * 1.5f * waddleWeight * sprintBoost;
+            float sprintBoost = Mathf.Lerp(0.45f, 0.85f, Mathf.Clamp01(currentMoveState - 1f));
+            float waddleZ = Mathf.Sin(waddlePhase) * waddleRollAngle * waddleWeight * sprintBoost;
+            float waddleForward = Mathf.Abs(Mathf.Cos(waddlePhase)) * 1.5f * waddleWeight * sprintBoost;
 
-        float coverBackLean = -12f * coverBlend * (1f - peekBlend);
-        float peekLeanZ = -18f * coverMoveDir * peekBlend;
+            float coverBackLean = -12f * coverBlend * (1f - peekBlend);
+            float peekLeanZ = -18f * coverMoveDir * peekBlend;
 
-        Quaternion additiveOffset = Quaternion.Euler(pitch * 0.55f + recoilPitch + waddleForward + coverBackLean, 0f, waddleZ + peekLeanZ);
-        bodyAimBone.localRotation = bodyAimBone.localRotation * additiveOffset;
+            // Arch forward toward the ground when scooping snowballs
+            float scoopArchPitch = (48f * scoopWave + scoopGather * 12f) * reloadBlend;
 
-        bodyAimBone.localScale = new Vector3(
-            defaultBodyLocalScale.x * (1f + 0.1f * crouchBlend),
-            defaultBodyLocalScale.y * Mathf.Lerp(1f, crouchScaleY, crouchBlend),
-            defaultBodyLocalScale.z * (1f + 0.1f * crouchBlend)
-        );
+            Quaternion additiveOffset = Quaternion.Euler(
+                pitch * 0.55f + throwTorsoPitch + waddleForward + coverBackLean + scoopArchPitch,
+                throwTorsoTwist,
+                waddleZ + peekLeanZ
+            );
+            bodyAimBone.localRotation = bodyAimBone.localRotation * additiveOffset;
+
+            float crouchFactor = Mathf.Clamp01(crouchBlend + reloadBlend * 0.55f);
+            bodyAimBone.localScale = new Vector3(
+                defaultBodyLocalScale.x * (1f + 0.1f * crouchFactor),
+                defaultBodyLocalScale.y * Mathf.Lerp(1f, crouchScaleY, crouchFactor),
+                defaultBodyLocalScale.z * (1f + 0.1f * crouchFactor)
+            );
+        }
+
+        // Two-handed snowball scoop on ground + throwing flipper motion
+        if (leftFlipperBone)
+        {
+            float leftReachDown = (58f * scoopWave + scoopGather * 28f) * reloadBlend;
+            float leftBalance = throwTimer > 0f ? Mathf.Lerp(15f, -20f, throwNorm) : 0f;
+            leftFlipperBone.localRotation = leftFlipperBone.localRotation * Quaternion.Euler(leftReachDown, 0f, -leftReachDown * 0.65f + leftBalance);
+        }
+
+        if (rightFlipperBone)
+        {
+            float rightReachDown = (58f * scoopWave - scoopGather * 28f) * reloadBlend;
+            float rightThrowSwing = throwTimer > 0f ? Mathf.Lerp(-65f, 75f, throwNorm) : 0f;
+            rightFlipperBone.localRotation = rightFlipperBone.localRotation * Quaternion.Euler(rightReachDown + rightThrowSwing, 0f, rightReachDown * 0.65f);
+        }
     }
 
     public void PlayShoot()
     {
-        shootTimer = isRifleEquipped ? 0.12f : 0.18f;
+        throwTimer = 0.24f;
     }
 
     void OnDestroy()

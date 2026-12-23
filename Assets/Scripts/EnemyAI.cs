@@ -1,7 +1,4 @@
 using UnityEngine;
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
 
 [RequireComponent(typeof(CharacterController)), RequireComponent(typeof(AnimalAnimations)), RequireComponent(typeof(Health))]
 public class EnemyAI : MonoBehaviour
@@ -10,8 +7,7 @@ public class EnemyAI : MonoBehaviour
     public GameObject bulletPrefab;
     public bool showDebugVision = false;
     public float viewDistance = 32f, viewAngle = 120f, standingDetectTime = 1.5f, crouchedDetectTime = 3.5f, patrolRadius = 12f, patrolSpeed = 2.5f;
-    public float preferredCombatRange = 13f, moveSpeed = 4.6f, jumpForce = 6.2f, fireCooldown = 0.45f, bulletSpeed = 135f, bulletScale = 0.03f, aimSpread = 0.045f;
-    public Vector3 bulletModelRotationOffset = new Vector3(90f, 0f, 0f);
+    public float preferredCombatRange = 13f, moveSpeed = 4.6f, jumpForce = 6.2f, fireCooldown = 0.65f, throwSpeed = 44f, snowballSize = 0.11f, aimSpread = 0.055f;
 
     private CharacterController controller;
     private AnimalAnimations anim, playerAnim;
@@ -19,17 +15,6 @@ public class EnemyAI : MonoBehaviour
     private float verticalVelocity, nextFireTime, defaultHeight, stuckTimer, lastHealth, avoidBias, detectionProgress, patrolWaitTimer, jumpCooldown, coverTimer, peekTimer, stageDamageMult = 1f;
     private Vector3 defaultCenter, lastProgressPos, spawnOrigin, patrolTarget, coverPoint, coverWallNormal;
     private bool isAlerted, canSeePlayer, hasCoverSpot, inCover, isPeeking;
-    private Material particleMat, bloodMarkMat;
-
-#if UNITY_EDITOR
-    void Reset() => AutoFindAssets();
-    void OnValidate() { if (!bulletPrefab || !gunMuzzle) AutoFindAssets(); }
-    private void AutoFindAssets()
-    {
-        if (!bulletPrefab) { var g = AssetDatabase.FindAssets("bullet_9_mm"); if (g.Length > 0) bulletPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(g[0])); }
-        if (!gunMuzzle) foreach (Transform t in GetComponentsInChildren<Transform>(true)) if (t.name == "GunMuzzle") { gunMuzzle = t; break; }
-    }
-#endif
 
     void Start()
     {
@@ -40,6 +25,14 @@ public class EnemyAI : MonoBehaviour
         defaultHeight = controller.height; defaultCenter = controller.center;
         spawnOrigin = patrolTarget = lastProgressPos = transform.position;
         avoidBias = Random.value > 0.5f ? 1f : -1f;
+
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
+        {
+            if (t == transform) continue;
+            string n = t.name.ToLower();
+            if (n.Contains("gun") || n.Contains("rifle") || n.Contains("shotgun"))
+                t.gameObject.SetActive(false);
+        }
 
         if (RogueliteManager.Instance && health)
         {
@@ -54,15 +47,6 @@ public class EnemyAI : MonoBehaviour
         if (!playerTarget) { var p = FindAnyObjectByType<TPSController>(); if (p) playerTarget = p.transform; }
         if (playerTarget) playerAnim = playerTarget.GetComponent<AnimalAnimations>();
 
-        if (!gunMuzzle)
-            foreach (Transform t in GetComponentsInChildren<Transform>(true))
-                if (t.name.ToLower().Contains("gun") && t != transform)
-                {
-                    var m = new GameObject("GunMuzzle"); m.transform.SetParent(t, false); m.transform.localPosition = new Vector3(0f, 0.08f, 0.22f); gunMuzzle = m.transform; break;
-                }
-
-        particleMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Sprites/Default"));
-        bloodMarkMat = CreateBloodMarkMaterial();
         PickNewPatrolPoint();
     }
 
@@ -145,9 +129,7 @@ public class EnemyAI : MonoBehaviour
         {
             if (hit.transform != transform && !hit.transform.IsChildOf(transform)
                 && !hit.collider.CompareTag("Enemy") && !hit.collider.CompareTag("Player") && !hit.collider.isTrigger)
-            {
                 return true;
-            }
         }
         return false;
     }
@@ -215,8 +197,8 @@ public class EnemyAI : MonoBehaviour
 
         if (isPeeking && canSeePlayer && Time.time >= nextFireTime)
         {
-            nextFireTime = Time.time + fireCooldown + Random.Range(0.1f, 0.3f);
-            ShootAtPlayer();
+            nextFireTime = Time.time + fireCooldown + Random.Range(0.15f, 0.35f);
+            ThrowSnowballAtPlayer();
         }
     }
     private void TryJumpObstacle(Vector3 moveDir)
@@ -289,7 +271,7 @@ public class EnemyAI : MonoBehaviour
         if (toPlayer.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toPlayer), 12f * Time.deltaTime);
         TryJumpObstacle(dir);
         controller.Move(((dir * moveSpeed) + (Vector3.up * verticalVelocity)) * Time.deltaTime);
-        if (canSeePlayer && Time.time >= nextFireTime) { nextFireTime = Time.time + fireCooldown + Random.Range(0.1f, 0.35f); ShootAtPlayer(); }
+        if (canSeePlayer && Time.time >= nextFireTime) { nextFireTime = Time.time + fireCooldown + Random.Range(0.15f, 0.35f); ThrowSnowballAtPlayer(); }
     }
 
     private bool CheckStuck(float speed)
@@ -330,43 +312,35 @@ public class EnemyAI : MonoBehaviour
         return true;
     }
 
-    private void ShootAtPlayer()
+    private void ThrowSnowballAtPlayer()
     {
-        if ((health && health.isDead) || !bulletPrefab || !playerTarget) return;
-        CombatAudio.PlayPistolShot(gunMuzzle ? gunMuzzle.position : transform.position + Vector3.up * 1.4f, 0.75f);
+        if ((health && health.isDead) || !playerTarget) return;
+        CombatAudio.PlayPistolShot(transform.position + Vector3.up * 1.2f, 0.55f);
         anim.PlayShoot();
-        Vector3 spawn = gunMuzzle ? gunMuzzle.position : transform.position + Vector3.up * 1.25f + transform.forward * 0.5f;
 
-        float aimHeight = (playerAnim && playerAnim.isCrouching) ? 0.55f : 1.05f;
-        Vector3 target = playerTarget.position + Vector3.up * aimHeight + Random.insideUnitSphere * (aimSpread * Vector3.Distance(spawn, playerTarget.position));
+        Vector3 spawn = transform.position + Vector3.up * 1.15f + transform.forward * 0.45f;
+        float aimHeight = (playerAnim && playerAnim.isCrouching) ? 0.6f : 1.1f;
+        float dist = Vector3.Distance(spawn, playerTarget.position);
+        Vector3 target = playerTarget.position + Vector3.up * (aimHeight + dist * 0.04f) + Random.insideUnitSphere * (aimSpread * dist);
+
         Vector3 flat = Vector3.ProjectOnPlane(target - transform.position, Vector3.up);
         if (flat.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(flat.normalized);
         Vector3 dir = (target - spawn).normalized;
         anim.aimPitch = -Mathf.Asin(Mathf.Clamp(dir.y, -0.95f, 0.95f)) * Mathf.Rad2Deg;
 
-        GameObject b = Instantiate(bulletPrefab, spawn, Quaternion.LookRotation(dir) * Quaternion.Euler(bulletModelRotationOffset));
-        b.transform.localScale = Vector3.one * bulletScale;
-        foreach (Collider c in b.GetComponentsInChildren<Collider>()) Destroy(c);
+        GameObject b = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        b.name = "EnemySnowball";
+        Destroy(b.GetComponent<Collider>());
+        b.transform.position = spawn;
+        b.transform.localScale = Vector3.one * snowballSize;
 
         var proj = b.AddComponent<BulletProjectile>();
-        proj.direction = dir; proj.modelRotationOffset = bulletModelRotationOffset; proj.speed = bulletSpeed; proj.gravityDrop = 0f; proj.airDrag = 0f;
-        proj.baseDamage = 12f * stageDamageMult; proj.owner = transform; proj.targetTag = "Player";
-        proj.particleMat = particleMat; proj.bloodMarkMat = bloodMarkMat;
-    }
-
-    private Material CreateBloodMarkMaterial()
-    {
-        var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false);
-        var center = new Vector2(32f, 32f);
-        for (int y = 0; y < 64; y++)
-            for (int x = 0; x < 64; x++)
-            {
-                float d = Vector2.Distance(new Vector2(x, y), center), a = Mathf.Atan2(y - 32f, x - 32f), e = 28.8f + Mathf.Sin(a * 7f) * 3.5f + Mathf.Cos(a * 13f) * 2.5f;
-                tex.SetPixel(x, y, d <= e ? new Color(Mathf.Lerp(0.32f, 0.58f, d / e), 0.01f, 0.01f, Mathf.Clamp01((e - d) / 4f) * 0.92f) : Color.clear);
-            }
-        tex.Apply();
-        var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default")) { mainTexture = tex, color = new Color(0.75f, 0.02f, 0.02f, 0.95f) };
-        if (mat.HasProperty("_Surface")) { mat.SetFloat("_Surface", 1f); mat.SetInt("_SrcBlend", 5); mat.SetInt("_DstBlend", 10); mat.SetInt("_ZWrite", 0); mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); mat.renderQueue = 3000; }
-        return mat;
+        proj.direction = dir;
+        proj.speed = throwSpeed;
+        proj.gravityDrop = 7.5f;
+        proj.airDrag = 0.01f;
+        proj.baseDamage = 12f * stageDamageMult;
+        proj.owner = transform;
+        proj.targetTag = "Player";
     }
 }

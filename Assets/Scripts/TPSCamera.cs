@@ -12,7 +12,7 @@ public class TPSCamera : MonoBehaviour
     private Texture2D dotTex, vignetteTex;
     private TPSController playerController;
     private Health playerHealth;
-    private GUIStyle titleStyle, bigNumStyle, smallStyle, badgeStyle, centerStyle;
+    private GUIStyle titleStyle, bigNumStyle, smallStyle, badgeStyle, centerStyle, goldStyle;
     private bool hubMenuOpen;
 
     void Start()
@@ -20,6 +20,13 @@ public class TPSCamera : MonoBehaviour
         currentDistance = distance;
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+
+        if (!RogueliteManager.Instance && !FindAnyObjectByType<RogueliteManager>())
+        {
+            var rmObj = new GameObject("RogueliteManager");
+            var rm = rmObj.AddComponent<RogueliteManager>();
+            rm.isHubScene = false;
+        }
 
         dotTex = new Texture2D(1, 1);
         dotTex.SetPixel(0, 0, Color.white);
@@ -77,7 +84,6 @@ public class TPSCamera : MonoBehaviour
             delayedHealth = Mathf.MoveTowards(delayedHealth, playerHealth.currentHealth, 35f * Time.deltaTime);
         }
     }
-
     void LateUpdate()
     {
         if (!target || Mouse.current == null || hubMenuOpen) return;
@@ -107,6 +113,7 @@ public class TPSCamera : MonoBehaviour
         smallStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Normal, normal = { textColor = new Color(0.75f, 0.78f, 0.82f, 0.85f) } };
         badgeStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
         centerStyle = new GUIStyle(GUI.skin.label) { fontSize = 36, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.95f, 0.2f, 0.2f, 1f) } };
+        goldStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f, 0.86f, 0.2f, 1f) } };
     }
 
     void OnGUI()
@@ -124,7 +131,7 @@ public class TPSCamera : MonoBehaviour
 
         if (hitFlashAlpha > 0.01f)
         {
-            GUI.color = new Color(0.85f, 0.05f, 0.05f, hitFlashAlpha * 0.65f);
+            GUI.color = new Color(0.35f, 0.82f, 1f, hitFlashAlpha * 0.55f);
             GUI.DrawTexture(new Rect(0f, 0f, w, h), vignetteTex);
             GUI.color = Color.white;
         }
@@ -136,15 +143,10 @@ public class TPSCamera : MonoBehaviour
 
         var rm = RogueliteManager.Instance;
         if (rm && rm.isHubScene && hubMenuOpen)
-        {
             DrawHubUpgradeShop(w, h, rm);
-        }
-        else if (rm && !rm.isHubScene && (!playerHealth || !playerHealth.isDead))
-        {
-            CheckStageClear(w, h, rm);
-        }
 
-        if (playerHealth && playerHealth.isDead) DrawDeathOverlay(w, h, rm);
+        if (playerHealth && playerHealth.isDead)
+            DrawDeathOverlay(w, h, rm);
     }
 
     private void DrawCrosshair(float cx, float cy)
@@ -187,7 +189,15 @@ public class TPSCamera : MonoBehaviour
         Rect badgeRect = new Rect(x + 12f, y + 48f, 175f, 20f);
         DrawBox(badgeRect, badgeCol);
         GUI.Label(badgeRect, abTxt, badgeStyle);
-        GUI.Label(new Rect(x + 12f, y + 69f, panelW - 10f, 18f), "[Space] Jump  [C] Crouch  [E] Loot  [R] Reload", smallStyle);
+
+        if (playerController && playerController.isInCover)
+        {
+            Rect covRect = new Rect(x + 194f, y + 48f, 84f, 20f);
+            DrawBox(covRect, new Color(0.15f, 0.65f, 0.35f, 0.9f));
+            GUI.Label(covRect, "IN COVER", badgeStyle);
+        }
+
+        GUI.Label(new Rect(x + 12f, y + 69f, panelW - 10f, 18f), "[C] Cover/Crouch  [E] Loot  [R] Scoop Snow", smallStyle);
     }
 
     private void DrawAmmoPanel(float screenW, float screenH)
@@ -198,49 +208,73 @@ public class TPSCamera : MonoBehaviour
 
         if (playerController.isReloading)
         {
-            GUI.Label(new Rect(x + 14f, y + 28f, 180f, 28f), "RELOADING...", titleStyle);
+            GUI.Label(new Rect(x + 14f, y + 28f, 180f, 28f), "PACKING SNOW...", titleStyle);
             Rect rBg = new Rect(x + 14f, y + 54f, panelW - 28f, 12f);
             DrawBox(rBg, new Color(0.15f, 0.17f, 0.2f, 0.9f));
-            DrawBox(new Rect(rBg.x, rBg.y, rBg.width * Mathf.Clamp01(playerController.reloadProgress), rBg.height), new Color(0.95f, 0.75f, 0.2f, 1f));
+            DrawBox(new Rect(rBg.x, rBg.y, rBg.width * Mathf.Clamp01(playerController.reloadProgress), rBg.height), new Color(0.45f, 0.9f, 1f, 1f));
         }
         else
         {
             int ammo = playerController.ActiveAmmo;
             int mag = playerController.ActiveMagSize;
             GUI.Label(new Rect(x + 14f, y + 24f, 110f, 36f), ammo.ToString("00"), bigNumStyle);
-            GUI.Label(new Rect(x + 62f, y + 36f, 90f, 24f), $"/ {playerController.ActiveReserve}", titleStyle);
+            GUI.Label(new Rect(x + 62f, y + 36f, 90f, 24f), $"/ {mag:00}", titleStyle);
 
             int pips = Mathf.Max(mag, 1);
             float pipW = ((panelW - 28f) - (pips - 1) * 2f) / pips;
             for (int i = 0; i < pips; i++)
             {
                 Color pipCol = i < ammo
-                    ? (ammo <= Mathf.CeilToInt(mag * 0.25f) ? new Color(0.95f, 0.25f, 0.2f, 1f) : new Color(0.95f, 0.8f, 0.25f, 1f))
+                    ? new Color(0.65f, 0.94f, 1f, 1f)
                     : new Color(0.2f, 0.22f, 0.26f, 0.7f);
                 DrawBox(new Rect(x + 14f + i * (pipW + 2f), y + 64f, pipW, 10f), pipCol);
             }
         }
     }
-
     private void DrawRogueliteHUD(float screenW)
     {
         var rm = RogueliteManager.Instance;
-        if (!rm) return;
+        int totalCoins = rm ? rm.totalCoins : 0;
+        int runCoins = rm ? rm.runCoins : 0;
+        int lvl = rm ? rm.playerLevel : 1;
+        int curExp = rm ? rm.currentExp : 0;
+        int nextExp = rm ? Mathf.Max(1, rm.expToNextLevel) : 100;
+        bool isHub = rm && rm.isHubScene;
 
-        DrawBox(new Rect(24f, 20f, 250f, 64f), new Color(0.06f, 0.08f, 0.1f, 0.75f));
-        if (rm.isHubScene)
+        DrawBox(new Rect(24f, 20f, 295f, 114f), new Color(0.06f, 0.08f, 0.1f, 0.82f));
+
+        DrawBox(new Rect(36f, 29f, 16f, 16f), new Color(1f, 0.82f, 0.15f, 1f));
+        if (isHub)
+            GUI.Label(new Rect(58f, 26f, 250f, 24f), $"COINS: {totalCoins}", goldStyle);
+        else
+            GUI.Label(new Rect(58f, 26f, 250f, 24f), $"COINS: {runCoins}  (BANK: {totalCoins})", goldStyle);
+
+        GUIStyle expStyle = new GUIStyle(titleStyle) { fontSize = 12, normal = { textColor = new Color(0.25f, 0.96f, 0.8f, 1f) } };
+        GUI.Label(new Rect(36f, 52f, 110f, 20f), $"LEVEL {lvl}", expStyle);
+        GUI.Label(new Rect(150f, 52f, 155f, 20f), $"EXP: {curExp} / {nextExp}", expStyle);
+
+        Rect xpBg = new Rect(36f, 74f, 270f, 12f);
+        DrawBox(xpBg, new Color(0.14f, 0.18f, 0.22f, 0.95f));
+        float xpPct = Mathf.Clamp01((float)curExp / nextExp);
+        DrawBox(new Rect(xpBg.x, xpBg.y, xpBg.width * xpPct, xpBg.height), new Color(0.18f, 0.92f, 0.72f, 1f));
+
+        if (isHub)
         {
-            GUI.Label(new Rect(36f, 26f, 230f, 22f), $"ANIMAL HUB | BANK: {rm.totalCoins} COINS", titleStyle);
-            GUI.Label(new Rect(36f, 48f, 230f, 22f), "Press [B] for Upgrades & Start Run", smallStyle);
+            GUI.Label(new Rect(36f, 91f, 270f, 20f), "HUB: [B] Upgrades | [C] Cover | [E] Loot", smallStyle);
         }
         else
         {
-            GUI.Label(new Rect(36f, 26f, 230f, 22f), $"STAGE {rm.currentStage} | RUN COINS: {rm.runCoins}", titleStyle);
-            string powers = rm.activePowers.Count > 0 ? string.Join(", ", rm.activePowers) : "None";
-            GUI.Label(new Rect(36f, 48f, 230f, 22f), $"Powers: {powers}", smallStyle);
+            int roomNum = rm ? rm.currentStage : 1;
+            GUI.Label(new Rect(36f, 91f, 270f, 20f), $"ROOM {roomNum} — Clear All Hostiles", smallStyle);
         }
 
-        EnemyAI[] enemies = FindObjectsByType<EnemyAI>();
+        if (rm && rm.levelUpBannerTimer > 0f)
+        {
+            GUIStyle lvlBanner = new GUIStyle(badgeStyle) { fontSize = 24, normal = { textColor = new Color(0.2f, 1f, 0.78f, Mathf.Clamp01(rm.levelUpBannerTimer)) } };
+            GUI.Label(new Rect(screenW * 0.5f - 190f, 75f, 380f, 38f), $"LEVEL UP! REACHED LEVEL {lvl}", lvlBanner);
+        }
+
+        EnemyAI[] enemies = FindObjectsByType<EnemyAI>(FindObjectsSortMode.None);
         if (enemies.Length > 0)
         {
             int alive = 0;
@@ -251,29 +285,37 @@ public class TPSCamera : MonoBehaviour
             }
             float panelW = 175f, x = screenW - panelW - 24f, y = 20f;
             DrawBox(new Rect(x, y, panelW, 32f), new Color(0.06f, 0.08f, 0.1f, 0.72f));
-            GUI.Label(new Rect(x, y, panelW, 32f), $"HOSTILES: {alive} / {enemies.Length}", badgeStyle);
+            GUI.Label(new Rect(x, y, panelW, 32f), $"HOSTILES: {alive}", badgeStyle);
         }
     }
 
     private void DrawHubUpgradeShop(float w, float h, RogueliteManager rm)
     {
-        float boxW = 420f, boxH = 310f, x = (w - boxW) * 0.5f, y = (h - boxH) * 0.5f;
+        float boxW = 430f, boxH = 395f, x = (w - boxW) * 0.5f, y = (h - boxH) * 0.5f;
         DrawBox(new Rect(x, y, boxW, boxH), new Color(0.07f, 0.09f, 0.12f, 0.94f));
         GUI.Label(new Rect(x, y + 14f, boxW, 28f), $"HUB UPGRADE STATION  |  COINS: {rm.totalCoins}", badgeStyle);
 
         int hpCost = rm.GetUpgradeCost(rm.hpUpgradeLevel);
-        if (GUI.Button(new Rect(x + 30f, y + 58f, boxW - 60f, 38f), $"Max Health Lv.{rm.hpUpgradeLevel} (+20% HP) — {hpCost} Coins"))
+        if (GUI.Button(new Rect(x + 30f, y + 54f, boxW - 60f, 36f), $"Max Health Lv.{rm.hpUpgradeLevel} (+20% HP) — {hpCost} Coins"))
             rm.BuyUpgrade(0);
 
         int dmgCost = rm.GetUpgradeCost(rm.damageUpgradeLevel);
-        if (GUI.Button(new Rect(x + 30f, y + 106f, boxW - 60f, 38f), $"Weapon Damage Lv.{rm.damageUpgradeLevel} (+15% DMG) — {dmgCost} Coins"))
+        if (GUI.Button(new Rect(x + 30f, y + 96f, boxW - 60f, 36f), $"Snowball Damage Lv.{rm.damageUpgradeLevel} (+15% DMG) — {dmgCost} Coins"))
             rm.BuyUpgrade(1);
 
         int spdCost = rm.GetUpgradeCost(rm.speedUpgradeLevel);
-        if (GUI.Button(new Rect(x + 30f, y + 154f, boxW - 60f, 38f), $"Move Speed Lv.{rm.speedUpgradeLevel} (+8% SPD) — {spdCost} Coins"))
+        if (GUI.Button(new Rect(x + 30f, y + 138f, boxW - 60f, 36f), $"Move Speed Lv.{rm.speedUpgradeLevel} (+8% SPD) — {spdCost} Coins"))
             rm.BuyUpgrade(2);
 
-        if (GUI.Button(new Rect(x + 30f, y + 215f, boxW - 60f, 44f), "ENTER RUN ARENA"))
+        int rldCost = rm.GetUpgradeCost(rm.reloadUpgradeLevel);
+        if (GUI.Button(new Rect(x + 30f, y + 180f, boxW - 60f, 36f), $"Snow Scoop Speed Lv.{rm.reloadUpgradeLevel} (+16% Faster) — {rldCost} Coins"))
+            rm.BuyUpgrade(3);
+
+        int capCost = rm.GetUpgradeCost(rm.capacityUpgradeLevel);
+        if (GUI.Button(new Rect(x + 30f, y + 222f, boxW - 60f, 36f), $"Snowball Capacity Lv.{rm.capacityUpgradeLevel} (+1 Max Snowball) — {capCost} Coins"))
+            rm.BuyUpgrade(4);
+
+        if (GUI.Button(new Rect(x + 30f, y + 280f, boxW - 60f, 44f), "ENTER RUN ARENA"))
         {
             hubMenuOpen = false;
             Cursor.lockState = CursorLockMode.Locked;
@@ -281,42 +323,11 @@ public class TPSCamera : MonoBehaviour
             rm.StartNewRun();
         }
 
-        if (GUI.Button(new Rect(x + 140f, y + 268f, 140f, 28f), "Close [B]"))
+        if (GUI.Button(new Rect(x + 145f, y + 336f, 140f, 28f), "Close [B]"))
         {
             hubMenuOpen = false;
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
-        }
-    }
-
-    private void CheckStageClear(float w, float h, RogueliteManager rm)
-    {
-        EnemyAI[] enemies = FindObjectsByType<EnemyAI>();
-        if (enemies.Length == 0) return;
-
-        foreach (EnemyAI e in enemies)
-        {
-            var hp = e.GetComponent<Health>();
-            if (!hp || !hp.isDead) return;
-        }
-
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-
-        float boxW = 380f, boxH = 180f, x = (w - boxW) * 0.5f, y = (h - boxH) * 0.35f;
-        DrawBox(new Rect(x, y, boxW, boxH), new Color(0.06f, 0.08f, 0.1f, 0.9f));
-        GUI.Label(new Rect(x, y + 16f, boxW, 30f), $"STAGE {rm.currentStage} CLEARED! (Loot Chests First!)", badgeStyle);
-
-        if (GUI.Button(new Rect(x + 30f, y + 60f, boxW - 60f, 40f), $"NEXT STAGE (Stage {rm.currentStage + 1})"))
-        {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-            rm.AdvanceStage();
-        }
-
-        if (GUI.Button(new Rect(x + 30f, y + 112f, boxW - 60f, 40f), $"EXTRACT TO HUB (+{rm.runCoins} Coins)"))
-        {
-            rm.ReturnToHub(true);
         }
     }
 
@@ -326,8 +337,7 @@ public class TPSCamera : MonoBehaviour
         Cursor.visible = true;
         DrawBox(new Rect(0f, 0f, screenW, screenH), new Color(0.05f, 0f, 0f, 0.68f));
         GUI.Label(new Rect(0f, screenH * 0.4f - 30f, screenW, 50f), "YOU WERE ELIMINATED", centerStyle);
-        int kept = rm ? Mathf.FloorToInt(rm.runCoins * 0.5f) : 0;
-        if (GUI.Button(new Rect(screenW * 0.5f - 120f, screenH * 0.4f + 35f, 240f, 42f), $"RETURN TO HUB (+{kept} Coins)"))
+        if (GUI.Button(new Rect(screenW * 0.5f - 120f, screenH * 0.4f + 35f, 240f, 42f), "RETURN TO HUB"))
         {
             if (rm) rm.ReturnToHub(false);
         }

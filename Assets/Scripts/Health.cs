@@ -6,41 +6,37 @@ public class Health : MonoBehaviour
     public float maxHealth = 100f;
     public float currentHealth;
     public bool isDead;
-    public int coinDropAmount = 20;
+    public int coinDropAmount = 25;
+    public int minCoinDrops = 3;
+    public int maxCoinDrops = 8;
+    public int expDropAmount = 50;
+    public int expOrbCount = 10;
     public float bodyKnockbackForce = 12f;
     public float headshotKnockbackForce = 18f;
     public float corpseShotForce = 8f;
     public float hitFlinchAngle = 32f;
     public float flinchRecoverySpeed = 16f;
-    public bool enableGore = true;
+    public bool enableSnowMarks = true;
 
     private Vector3 lastHitPoint, lastHitDir;
     private bool ragdollBuilt, isPlayer;
     private Animator animComponent;
-    private Material goreMat, darkBloodMat;
+    private Material snowMarkMat;
     private readonly List<Transform> defBones = new List<Transform>();
     private readonly List<Rigidbody> ragdollBodies = new List<Rigidbody>();
     private readonly List<Collider> ragdollColliders = new List<Collider>();
     private readonly Dictionary<Transform, Quaternion> flinchOffsets = new Dictionary<Transform, Quaternion>();
-    private readonly List<GameObject> spawnedWounds = new List<GameObject>();
+    private readonly List<GameObject> spawnedSnowMarks = new List<GameObject>();
 
     void Start()
     {
         currentHealth = maxHealth;
         animComponent = GetComponent<Animator>();
         isPlayer = GetComponent<TPSController>() != null;
-        CreateGoreMaterials();
-        CollectWeightedBones();
-    }
 
-    private void CreateGoreMaterials()
-    {
         Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
-        goreMat = new Material(shader) { color = new Color(0.55f, 0.015f, 0.015f, 1f) };
-        if (goreMat.HasProperty("_Smoothness")) goreMat.SetFloat("_Smoothness", 0.78f);
-
-        darkBloodMat = new Material(shader) { color = new Color(0.28f, 0.005f, 0.005f, 1f) };
-        if (darkBloodMat.HasProperty("_Smoothness")) darkBloodMat.SetFloat("_Smoothness", 0.85f);
+        snowMarkMat = new Material(shader) { color = new Color(0.94f, 0.98f, 1f, 1f) };
+        CollectWeightedBones();
     }
 
     public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitDir)
@@ -48,8 +44,8 @@ public class Health : MonoBehaviour
         lastHitPoint = hitPoint;
         lastHitDir = hitDir.sqrMagnitude > 0.001f ? hitDir.normalized : transform.forward;
 
-        if (enableGore)
-            SpawnBattleDamage(lastHitPoint, lastHitDir, amount, isDead);
+        if (enableSnowMarks)
+            SpawnSnowMark(lastHitPoint, lastHitDir);
 
         if (isDead)
         {
@@ -70,69 +66,27 @@ public class Health : MonoBehaviour
         }
     }
 
-    private void SpawnBattleDamage(Vector3 hitPoint, Vector3 hitDir, float damage, bool alreadyDead)
+    private void SpawnSnowMark(Vector3 hitPoint, Vector3 hitDir)
     {
+        if (spawnedSnowMarks.Count >= (isPlayer ? 8 : 22)) return;
+
         Transform nearestBone = FindNearestBone(hitPoint);
-        float intensity = isPlayer ? 0.45f : Mathf.Clamp(damage / 25f, 0.7f, 1.8f);
+        GameObject mark = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        mark.name = "SnowSplatOnBody";
+        Destroy(mark.GetComponent<Collider>());
 
-        if (spawnedWounds.Count < (isPlayer ? 8 : 28))
-        {
-            GameObject wound = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            wound.name = "FleshWound";
-            Destroy(wound.GetComponent<Collider>());
+        mark.transform.position = hitPoint - hitDir * 0.012f;
+        mark.transform.rotation = Quaternion.LookRotation(hitDir);
+        float size = Random.Range(0.07f, 0.12f);
+        mark.transform.localScale = new Vector3(size, size, size * 0.38f);
+        mark.transform.SetParent(nearestBone ? nearestBone : transform, true);
 
-            wound.transform.position = hitPoint - hitDir * 0.015f;
-            wound.transform.rotation = Quaternion.LookRotation(hitDir) * Quaternion.Euler(Random.Range(0f, 360f), Random.Range(0f, 360f), 0f);
-            float baseSize = Random.Range(0.065f, 0.115f) * intensity;
-            wound.transform.localScale = new Vector3(baseSize * Random.Range(0.8f, 1.3f), baseSize * Random.Range(0.8f, 1.3f), baseSize * 0.45f);
-            wound.transform.SetParent(nearestBone ? nearestBone : transform, true);
-
-            var mr = wound.GetComponent<MeshRenderer>();
-            mr.material = Random.value > 0.4f ? goreMat : darkBloodMat;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            spawnedWounds.Add(wound);
-        }
-
-        if (!isPlayer && nearestBone && damage >= 22f)
-        {
-            float dent = Mathf.Clamp(0.92f - (damage * 0.0015f), 0.76f, 0.94f);
-            nearestBone.localScale = new Vector3(
-                nearestBone.localScale.x * dent,
-                nearestBone.localScale.y,
-                nearestBone.localScale.z * dent
-            );
-        }
-
-        int chunkCount = isPlayer ? (damage >= 35f ? 1 : 0) : Mathf.Clamp(Mathf.RoundToInt(damage / 16f), 1, 5);
-        for (int i = 0; i < chunkCount; i++)
-        {
-            SpawnGoreChunk(hitPoint, hitDir, isPlayer ? 0.55f : 1f);
-        }
+        var mr = mark.GetComponent<MeshRenderer>();
+        mr.material = snowMarkMat;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        spawnedSnowMarks.Add(mark);
     }
 
-    private void SpawnGoreChunk(Vector3 pos, Vector3 hitDir, float scaleMult)
-    {
-        GameObject chunk = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        chunk.name = "GoreChunk";
-        float s = Random.Range(0.035f, 0.075f) * scaleMult;
-        chunk.transform.position = pos + Random.insideUnitSphere * 0.06f;
-        chunk.transform.rotation = Random.rotation;
-        chunk.transform.localScale = new Vector3(s * Random.Range(0.7f, 1.4f), s * Random.Range(0.5f, 1.1f), s * Random.Range(0.7f, 1.4f));
-
-        var mr = chunk.GetComponent<MeshRenderer>();
-        mr.material = Random.value > 0.35f ? goreMat : darkBloodMat;
-
-        var rb = chunk.AddComponent<Rigidbody>();
-        rb.mass = 0.25f;
-        Vector3 scatter = (-hitDir * 0.4f + Vector3.up * Random.Range(0.5f, 1.2f) + Random.insideUnitSphere * 0.9f).normalized;
-        rb.AddForce(scatter * Random.Range(2.5f, 6.5f), ForceMode.Impulse);
-        rb.AddTorque(Random.insideUnitSphere * 18f, ForceMode.Impulse);
-
-        foreach (Collider c in GetComponentsInChildren<Collider>(true))
-            Physics.IgnoreCollision(chunk.GetComponent<Collider>(), c, true);
-
-        Destroy(chunk, 18f);
-    }
     private Transform FindNearestBone(Vector3 point)
     {
         if (defBones.Count == 0) return transform;
@@ -169,7 +123,6 @@ public class Health : MonoBehaviour
         else
             flinchOffsets[bone] = localDelta;
     }
-
     void LateUpdate()
     {
         if (isDead || flinchOffsets.Count == 0) return;
@@ -197,7 +150,8 @@ public class Health : MonoBehaviour
         if (enemy)
         {
             enemy.enabled = false;
-            if (RogueliteManager.Instance) RogueliteManager.Instance.AddCoins(coinDropAmount);
+            CoinPickup.SpawnBurst(transform.position, minCoinDrops, maxCoinDrops, coinDropAmount);
+            ExpOrb.SpawnBurst(transform.position, expOrbCount, expDropAmount);
         }
 
         var player = GetComponent<TPSController>();
@@ -211,37 +165,11 @@ public class Health : MonoBehaviour
 
         if (animComponent) animComponent.enabled = false;
 
-        if (enableGore && !isPlayer)
-        {
-            for (int i = 0; i < 6; i++)
-                SpawnGoreChunk(hitPoint, hitDir, 1.25f);
-            SpawnFloorBloodPool();
-        }
-
-        DropWeapons(hitDir);
         BuildRigifyRagdoll();
 
         bool isHeadHit = hitPoint.y > transform.position.y + 1.05f;
         float force = isHeadHit ? headshotKnockbackForce : bodyKnockbackForce;
         ApplyImpulseToNearest(hitPoint, hitDir, force);
-    }
-
-    private void SpawnFloorBloodPool()
-    {
-        Vector3 origin = transform.position + Vector3.up * 0.5f;
-        if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 3f))
-        {
-            GameObject pool = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            pool.name = "BloodPool";
-            Destroy(pool.GetComponent<Collider>());
-            pool.transform.position = hit.point + Vector3.up * 0.004f;
-            pool.transform.rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
-            float size = Random.Range(0.75f, 1.25f);
-            pool.transform.localScale = new Vector3(size, 0.003f, size * Random.Range(0.8f, 1.2f));
-            var mr = pool.GetComponent<MeshRenderer>();
-            mr.material = darkBloodMat;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        }
     }
 
     private void ApplyImpulseToNearest(Vector3 hitPoint, Vector3 hitDir, float force)
@@ -261,24 +189,6 @@ public class Health : MonoBehaviour
         closestRb.AddForceAtPosition(impulse, hitPoint, ForceMode.Impulse);
         if (ragdollBodies[0] != closestRb)
             ragdollBodies[0].AddForce(impulse * 0.6f, ForceMode.Impulse);
-    }
-    private void DropWeapons(Vector3 hitDir)
-    {
-        foreach (Transform t in GetComponentsInChildren<Transform>(true))
-        {
-            if (t == transform) continue;
-            string n = t.name.ToLower();
-            if (t.gameObject.activeSelf && (n.Contains("gun") || n.Contains("rifle") || n.Contains("shotgun")) && !n.Contains("muzzle"))
-            {
-                t.SetParent(null, true);
-                var box = t.gameObject.AddComponent<BoxCollider>();
-                box.size = Vector3.one * 0.25f;
-                var rb = t.gameObject.AddComponent<Rigidbody>();
-                rb.mass = 1.5f;
-                rb.AddForce((hitDir + Vector3.up * 0.6f + Random.insideUnitSphere * 0.4f) * 3.5f, ForceMode.Impulse);
-                rb.AddTorque(Random.insideUnitSphere * 6f, ForceMode.Impulse);
-            }
-        }
     }
 
     private void CollectWeightedBones()

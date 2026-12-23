@@ -2,222 +2,160 @@ using UnityEngine;
 
 public class BulletProjectile : MonoBehaviour
 {
-    public Vector3 direction;
-    public Vector3 modelRotationOffset = new Vector3(90f, 0f, 0f);
-    public float speed = 180f;
-    public float gravityDrop = 0f;
-    public float airDrag = 0f;
-    public float maxLifeTime = 4f;
-    public float baseDamage = 25f;
-    public float nearMissRadius = 2.2f;
+    public Vector3 direction, modelRotationOffset;
+    public float speed = 55f, baseDamage = 25f, headshotMultiplier = 2f, critMultiplier = 1.6f, maxLifetime = 4f, gravityDrop = 9.5f, airDrag = 0.01f;
+    public float nearMissRadius = 2.8f;
     public Transform owner;
     public TPSCamera tpsCamera;
     public string targetTag = "Enemy";
-    public float headshotTopFraction = 0.08f;
-    public float critChance = 0.25f;
-    public Color bodyHitColor = Color.red;
-    public Color headshotColor = Color.yellow;
-    public Color critHitColor = Color.cyan;
-    public Color bloodParticleColor = new Color(0.75f, 0.02f, 0.02f, 1f);
-    public Material particleMat;
-    public Material bloodMarkMat;
+    [Range(0f, 1f)] public float headshotTopFraction = 0.12f, critChance = 0.25f;
+    public Color bodyHitColor = new Color(0.65f, 0.92f, 1f, 1f);
+    public Color headshotColor = new Color(0.25f, 0.85f, 1f, 1f);
+    public Color critHitColor = Color.white;
+    public Color bloodParticleColor = new Color(0.92f, 0.97f, 1f, 1f);
+    public Material particleMat, bloodMarkMat;
 
     private Vector3 velocity;
     private float spawnTime;
-    private bool hasImpacted;
-    private bool triggeredNearMiss;
+    private bool nearMissTriggered;
+    private static Material snowBallMat, snowChunkMat;
 
     void Start()
     {
-        spawnTime = Time.time;
         velocity = direction.normalized * speed;
-        if (velocity.sqrMagnitude > 0.001f)
-            transform.rotation = Quaternion.LookRotation(velocity.normalized) * Quaternion.Euler(modelRotationOffset);
+        spawnTime = Time.time;
+
+        if (!snowBallMat)
+        {
+            Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
+            snowBallMat = new Material(s) { color = new Color(0.94f, 0.98f, 1f, 1f) };
+            if (snowBallMat.HasProperty("_Smoothness")) snowBallMat.SetFloat("_Smoothness", 0.55f);
+        }
+
+        foreach (MeshRenderer mr in GetComponentsInChildren<MeshRenderer>())
+            mr.material = snowBallMat;
     }
 
     void Update()
     {
-        if (hasImpacted) return;
+        if (Time.time - spawnTime >= maxLifetime) { Destroy(gameObject); return; }
 
-        if (Time.time - spawnTime >= maxLifeTime)
+        velocity -= velocity * (airDrag * Time.deltaTime);
+        velocity += Vector3.down * (gravityDrop * Time.deltaTime);
+        Vector3 step = velocity * Time.deltaTime;
+        float dist = step.magnitude;
+
+        if (dist > 0.0001f)
         {
-            Destroy(gameObject);
-            return;
+            CheckPlayerNearMiss(transform.position, transform.position + step);
+            RaycastHit[] hits = Physics.RaycastAll(transform.position, step / dist, dist);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            foreach (RaycastHit hit in hits)
+            {
+                if (owner && (hit.transform == owner || hit.transform.IsChildOf(owner))) continue;
+                if (hit.collider.isTrigger) continue;
+
+                HandleHit(hit);
+                Destroy(gameObject);
+                return;
+            }
+            transform.position += step;
+            if (velocity.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.LookRotation(velocity.normalized);
         }
-
-        if (gravityDrop > 0f) velocity += Vector3.down * (gravityDrop * Time.deltaTime);
-
-        Vector3 startPos = transform.position;
-        Vector3 endPos = startPos + velocity * Time.deltaTime;
-        Vector3 stepVec = endPos - startPos;
-        float dist = stepVec.magnitude;
-        if (dist <= 0.0001f) return;
-
-        Vector3 moveDir = stepVec / dist;
-        transform.rotation = Quaternion.LookRotation(moveDir) * Quaternion.Euler(modelRotationOffset);
-
-        RaycastHit[] hits = Physics.RaycastAll(startPos, moveDir, dist);
-        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-
-        foreach (RaycastHit hit in hits)
-        {
-            if (owner != null && (hit.transform == owner || hit.transform.IsChildOf(owner))) continue;
-            HandleImpact(hit.collider, hit.point, hit.normal, hit.transform, velocity);
-            return;
-        }
-
-        CheckNearMissPlayer(startPos, endPos);
-        transform.position = endPos;
     }
 
-    private void CheckNearMissPlayer(Vector3 segStart, Vector3 segEnd)
+    private void CheckPlayerNearMiss(Vector3 start, Vector3 end)
     {
-        if (triggeredNearMiss || targetTag != "Player") return;
+        if (nearMissTriggered || targetTag != "Player") return;
+        var playerCtrl = FindAnyObjectByType<TPSController>();
+        if (!playerCtrl || (owner && playerCtrl.transform == owner)) return;
 
-        var player = FindAnyObjectByType<TPSController>();
-        if (!player || (owner != null && (player.transform == owner || player.transform.IsChildOf(owner)))) return;
+        Vector3 headPos = playerCtrl.transform.position + Vector3.up * 1.45f;
+        Vector3 seg = end - start;
+        float lenSq = seg.sqrMagnitude;
+        float t = lenSq > 0.0001f ? Mathf.Clamp01(Vector3.Dot(headPos - start, seg) / lenSq) : 0f;
+        float d = Vector3.Distance(headPos, start + seg * t);
 
-        Vector3 headPos = player.transform.position + Vector3.up * 1.45f;
-        Vector3 seg = segEnd - segStart;
-        float segLenSq = seg.sqrMagnitude;
-        float t = segLenSq > 0.0001f ? Mathf.Clamp01(Vector3.Dot(headPos - segStart, seg) / segLenSq) : 0f;
-        Vector3 closestPt = segStart + seg * t;
-        float distToHead = Vector3.Distance(closestPt, headPos);
-
-        if (distToHead <= nearMissRadius)
+        if (d <= nearMissRadius)
         {
-            triggeredNearMiss = true;
-            float closeness = 1f - Mathf.Clamp01(distToHead / nearMissRadius);
-            CombatAudio.PlayNearMiss(closestPt, closeness);
-
+            nearMissTriggered = true;
             var cam = Camera.main ? Camera.main.GetComponent<TPSCamera>() : null;
-            if (cam) cam.TriggerNearMissEffect(closeness);
+            if (cam) cam.TriggerNearMissEffect(1f - (d / nearMissRadius));
         }
     }
 
-    private void HandleImpact(Collider hitCol, Vector3 hitPoint, Vector3 hitNormal, Transform hitTransform, Vector3 impactVel)
+    private void HandleHit(RaycastHit hit)
     {
-        if (hasImpacted) return;
-        hasImpacted = true;
+        SpawnSnowImpact(hit.point, hit.normal);
 
-        Health hp = hitCol.GetComponentInParent<Health>();
-        bool isTarget = hp != null || hitCol.CompareTag(targetTag) || hitTransform.root.CompareTag(targetTag);
-        CombatAudio.PlayImpact(hitPoint, isTarget);
-
-        var rm = RogueliteManager.Instance;
-        bool isPlayerBullet = owner != null && owner.GetComponent<TPSController>() != null;
-
-        if (isPlayerBullet && rm != null && rm.HasPower(RunPowerType.ExplosiveRounds))
+        Health hp = hit.collider.GetComponentInParent<Health>();
+        if (hp && (!owner || !hp.transform.IsChildOf(owner)))
         {
-            SpawnImpactParticles(hitPoint, hitNormal, new Color(1f, 0.55f, 0.1f, 1f), 20);
-            foreach (Collider col in Physics.OverlapSphere(hitPoint, 3.2f))
+            if (hp.isDead)
             {
-                if (owner != null && (col.transform == owner || col.transform.IsChildOf(owner))) continue;
-                Health areaHp = col.GetComponentInParent<Health>();
-                if (areaHp && areaHp != hp && !areaHp.isDead)
-                    areaHp.TakeDamage(baseDamage * 0.5f, hitPoint, (col.transform.position - hitPoint).normalized);
-            }
-        }
-
-        if (isTarget)
-        {
-            Bounds bounds = hitCol.bounds;
-            float headThresholdY = bounds.max.y - (bounds.size.y * headshotTopFraction);
-            bool isHeadshot = hitPoint.y >= headThresholdY;
-            bool isCrit = !isHeadshot && Random.value <= critChance;
-
-            Color crosshairHitColor = isHeadshot ? headshotColor : (isCrit ? critHitColor : bodyHitColor);
-            if (tpsCamera != null) tpsCamera.TriggerHitMarker(crosshairHitColor);
-
-            float dmg = baseDamage * (isHeadshot ? 3f : (isCrit ? 2f : 1f));
-            if (hp != null)
-            {
-                hp.TakeDamage(dmg, hitPoint, impactVel.normalized);
+                hp.TakeDamage(baseDamage, hit.point, velocity.normalized);
+                return;
             }
 
-            if (isPlayerBullet && rm != null)
-            {
-                if (rm.HasPower(RunPowerType.Vampirism) && owner != null)
-                {
-                    Health ownerHp = owner.GetComponent<Health>();
-                    if (ownerHp && !ownerHp.isDead)
-                        ownerHp.currentHealth = Mathf.Min(ownerHp.maxHealth, ownerHp.currentHealth + dmg * 0.12f);
-                }
+            float topY = hit.collider.bounds.max.y;
+            float height = Mathf.Max(hit.collider.bounds.size.y, 0.01f);
+            bool isHeadshot = hit.point.y >= topY - (height * headshotTopFraction);
+            bool isCrit = !isHeadshot && Random.value < critChance;
 
-                if (rm.HasPower(RunPowerType.ChainLightning))
-                {
-                    foreach (Collider col in Physics.OverlapSphere(hitPoint, 4.5f))
-                    {
-                        if (owner != null && (col.transform == owner || col.transform.IsChildOf(owner))) continue;
-                        Health chainHp = col.GetComponentInParent<Health>();
-                        if (chainHp && chainHp != hp && !chainHp.isDead)
-                        {
-                            chainHp.TakeDamage(dmg * 0.45f, col.transform.position, Vector3.up);
-                            SpawnImpactParticles(col.transform.position + Vector3.up, Vector3.up, Color.cyan, 10);
-                            break;
-                        }
-                    }
-                }
+            float dmg = baseDamage * (isHeadshot ? headshotMultiplier : (isCrit ? critMultiplier : 1f));
+            Color col = isHeadshot ? headshotColor : (isCrit ? critHitColor : bodyHitColor);
+
+            hp.TakeDamage(dmg, hit.point, velocity.normalized);
+
+            if (RogueliteManager.Instance && owner && owner.GetComponent<TPSController>() != null && RogueliteManager.Instance.HasPower(RunPowerType.Vampirism))
+            {
+                var ownerHp = owner.GetComponent<Health>();
+                if (ownerHp) ownerHp.currentHealth = Mathf.Min(ownerHp.maxHealth, ownerHp.currentHealth + dmg * 0.12f);
             }
 
-            SpawnImpactParticles(hitPoint, hitNormal, bloodParticleColor, isHeadshot || isCrit ? 22 : 12);
-            SpawnBloodMark(hitPoint, hitNormal, hitTransform);
+            if (tpsCamera) tpsCamera.TriggerHitMarker(col);
         }
-        else
-        {
-            SpawnImpactParticles(hitPoint, hitNormal, new Color(1f, 0.82f, 0.35f, 1f), 8);
-        }
-
-        Destroy(gameObject);
     }
 
-    private void SpawnImpactParticles(Vector3 position, Vector3 normal, Color color, int count)
+    private void SpawnSnowImpact(Vector3 point, Vector3 normal)
     {
-        var fx = new GameObject("BulletImpactEffect");
-        fx.transform.position = position + normal * 0.02f;
-        fx.transform.rotation = Quaternion.LookRotation(normal);
+        if (!snowChunkMat)
+        {
+            Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
+            snowChunkMat = new Material(s) { color = new Color(0.95f, 0.99f, 1f, 1f) };
+        }
 
-        var ps = fx.AddComponent<ParticleSystem>();
-        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        // Flying snow chunks & frost burst
+        for (int i = 0; i < 8; i++)
+        {
+            GameObject puff = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            puff.name = "SnowChunk";
+            Destroy(puff.GetComponent<Collider>());
+            float sz = Random.Range(0.03f, 0.07f);
+            puff.transform.position = point + normal * 0.03f;
+            puff.transform.localScale = Vector3.one * sz;
+            puff.GetComponent<MeshRenderer>().material = snowChunkMat;
 
-        var main = ps.main;
-        main.duration = 0.25f;
-        main.loop = false;
-        main.startLifetime = 0.28f;
-        main.startSpeed = 3.8f;
-        main.startSize = 0.1f;
-        main.startColor = color;
-        main.gravityModifier = 0.65f;
+            var rb = puff.AddComponent<Rigidbody>();
+            rb.mass = 0.08f;
+            Vector3 dir = (normal + Random.insideUnitSphere * 0.95f).normalized;
+            rb.AddForce(dir * Random.Range(2.2f, 5.5f), ForceMode.Impulse);
+            Destroy(puff, 1.4f);
+        }
 
-        var emission = ps.emission;
-        emission.rateOverTime = 0f;
-        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
-
-        var shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Cone;
-        shape.angle = 35f;
-        shape.radius = 0.02f;
-
-        fx.GetComponent<ParticleSystemRenderer>().material = particleMat;
-        ps.Play();
-        Destroy(fx, 1f);
-    }
-
-    private void SpawnBloodMark(Vector3 position, Vector3 normal, Transform hitTarget)
-    {
-        GameObject mark = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        mark.name = "BloodMark";
-        Destroy(mark.GetComponent<Collider>());
-
-        mark.transform.position = position + normal * 0.005f;
-        mark.transform.rotation = Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
-        float size = Random.Range(0.12f, 0.22f);
-        mark.transform.localScale = new Vector3(size, size, 1f);
-        mark.transform.SetParent(hitTarget, true);
-
-        var mr = mark.GetComponent<MeshRenderer>();
-        mr.material = bloodMarkMat;
+        // Frost splat decal on surface
+        GameObject splat = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        splat.name = "SnowSplat";
+        Destroy(splat.GetComponent<Collider>());
+        splat.transform.position = point + normal * 0.008f;
+        splat.transform.rotation = Quaternion.FromToRotation(Vector3.up, normal);
+        float rad = Random.Range(0.22f, 0.38f);
+        splat.transform.localScale = new Vector3(rad, 0.004f, rad);
+        var mr = splat.GetComponent<MeshRenderer>();
+        mr.material = snowChunkMat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        Destroy(mark, 15f);
+        Destroy(splat, 12f);
     }
 }

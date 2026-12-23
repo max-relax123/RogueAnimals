@@ -1,8 +1,5 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
 
 [RequireComponent(typeof(CharacterController))]
 [RequireComponent(typeof(AnimalAnimations))]
@@ -11,10 +8,11 @@ public class TPSController : MonoBehaviour
     public bool rotateToCameraWhenAiming = true;
     public Transform cameraTransform, gunMuzzle, rifleMuzzle;
     public GameObject bulletPrefab, pistolModel, shotgunModel, rifleModel;
-    public float bulletScale = 0.03f, bulletSpeed = 160f, moveSpeed = 6.5f, sprintSpeed = 11.5f, crouchSpeed = 3.2f, aimMoveSpeed = 4.0f, climbSpeed = 5.2f, coverSlideSpeed = 4.8f, turnSpeed = 14f, aimTurnSpeed = 22f, gravity = -18f, jumpForce = 8.8f, shootRange = 100f, fireCooldown = 0.2f;
+    public GameObject cachedShotgunPrefab, cachedRiflePrefab;
+    public float snowballSize = 0.11f, throwSpeed = 52f, moveSpeed = 6.5f, sprintSpeed = 11.5f, crouchSpeed = 3.2f, aimMoveSpeed = 4.0f, climbSpeed = 5.2f, coverSlideSpeed = 4.8f, turnSpeed = 14f, aimTurnSpeed = 22f, gravity = -18f, jumpForce = 8.8f, shootRange = 100f, fireCooldown = 0.32f;
     public float coverDetectDistance = 2.3f, coverStandOffset = 0.38f, coverPeekOffset = 0.68f, coverSnapSpeed = 18f;
-    public int magazineSize = 15, currentAmmo = 15, reserveAmmo = 90;
-    public float reloadDuration = 1.2f;
+    public int magazineSize = 5, currentAmmo = 5, reserveAmmo = 999;
+    public float reloadDuration = 1.35f;
     public bool isReloading;
     public float reloadProgress;
     public bool isClimbing;
@@ -23,53 +21,30 @@ public class TPSController : MonoBehaviour
     public bool isPeekingCover;
 
     public bool hasShotgun, usingShotgun;
-    public int shotgunMagSize = 6, shotgunAmmo = 6, shotgunReserve = 24, shotgunPellets = 8;
-    public float shotgunSpreadAngle = 6.5f, shotgunFireCooldown = 0.85f, shotgunPelletDamage = 18f;
-    public Vector3 shotgunLocalPos = new Vector3(0.02f, 0.04f, 0.14f);
-    public Vector3 shotgunLocalEuler = Vector3.zero;
+    public int shotgunMagSize = 3, shotgunAmmo = 3, shotgunReserve = 999, shotgunPellets = 5;
+    public float shotgunSpreadAngle = 7.5f, shotgunFireCooldown = 0.85f, shotgunPelletDamage = 18f;
 
     public bool hasRifle, usingRifle;
-    public int rifleMagSize = 30, rifleAmmo = 30, rifleReserve = 120;
-    public float rifleFireCooldown = 0.095f, rifleDamage = 28f, rifleSpreadAngle = 1.1f;
-    public Vector3 rifleLocalPos = new Vector3(0.02f, 0.04f, 0.14f);
-    public Vector3 rifleLocalEuler = Vector3.zero;
+    public int rifleMagSize = 10, rifleAmmo = 10, rifleReserve = 999;
+    public float rifleFireCooldown = 0.16f, rifleDamage = 26f, rifleSpreadAngle = 1.6f;
 
-    public Vector3 bulletModelRotationOffset = new Vector3(90f, 0f, 0f);
     public string targetTag = "Enemy";
-    [Range(0f, 1f)] public float headshotTopFraction = 0.12f, critChance = 0.25f;
-    public Color bodyHitColor = Color.red, headshotColor = Color.yellow, critHitColor = Color.cyan, bloodParticleColor = new Color(0.75f, 0.02f, 0.02f, 1f);
+    [Range(0f, 1f)] public float headshotTopFraction = 0.14f, critChance = 0.25f;
+    public Color bodyHitColor = new Color(0.65f, 0.92f, 1f, 1f), headshotColor = new Color(0.25f, 0.85f, 1f, 1f), critHitColor = Color.white;
 
-    public string CurrentWeaponName => usingShotgun ? "12G BEAST SHOTGUN" : (usingRifle ? "5.56 FURY RIFLE" : "9MM PAW PISTOL");
+    public string CurrentWeaponName => usingShotgun ? "SNOWBALL CLUSTER" : (usingRifle ? "RAPID SNOWSLINGER" : "PACKED SNOWBALLS");
     public int ActiveAmmo => usingShotgun ? shotgunAmmo : (usingRifle ? rifleAmmo : currentAmmo);
     public int ActiveMagSize => usingShotgun ? shotgunMagSize : (usingRifle ? rifleMagSize : magazineSize);
-    public int ActiveReserve => usingShotgun ? shotgunReserve : (usingRifle ? rifleReserve : reserveAmmo);
+    public int ActiveReserve => ActiveMagSize;
     public bool IsCrouching => isCrouching || (isInCover && isLowCover && !isPeekingCover);
 
     private CharacterController controller;
     private AnimalAnimations anim;
     private Camera mainCam;
     private TPSCamera tpsCamera;
-    private float verticalVelocity, nextFireTime, defaultHeight, overdriveTimer, dashTimer, blindFireTimer, wallPushTimer, coverExitCooldown, lastCoverSide = 1f;
-    private Material particleMat, bloodMarkMat;
+    private float verticalVelocity, nextFireTime, defaultHeight, overdriveTimer, dashTimer, blindFireTimer, lastCoverSide = 1f;
     private bool isCrouching;
     private Vector3 defaultCenter, dashVelocity, coverNormal, coverAnchorPos;
-
-#if UNITY_EDITOR
-    void Reset() => AutoAssignReferences();
-    void OnValidate() { if (!bulletPrefab || !gunMuzzle) AutoAssignReferences(); }
-
-    private void AutoAssignReferences()
-    {
-        if (!bulletPrefab)
-        {
-            string[] guids = AssetDatabase.FindAssets("bullet_9_mm");
-            if (guids.Length > 0) bulletPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guids[0]));
-        }
-        if (!gunMuzzle)
-            foreach (Transform t in GetComponentsInChildren<Transform>(true))
-                if (t.name == "GunMuzzle") { gunMuzzle = t; break; }
-    }
-#endif
     void Start()
     {
         controller = GetComponent<CharacterController>();
@@ -85,72 +60,38 @@ public class TPSController : MonoBehaviour
             mainCam = cameraTransform.GetComponent<Camera>();
             tpsCamera = cameraTransform.GetComponent<TPSCamera>();
         }
-        if (!gunMuzzle)
-        {
-            foreach (Transform t in GetComponentsInChildren<Transform>(true))
-            {
-                if (t.name.ToLower().Contains("gun") && t != transform)
-                {
-                    pistolModel = t.gameObject;
-                    var muzzle = new GameObject("GunMuzzle");
-                    muzzle.transform.SetParent(t, false);
-                    muzzle.transform.localPosition = new Vector3(0f, 0.08f, 0.22f);
-                    gunMuzzle = muzzle.transform;
-                    break;
-                }
-            }
-        }
-        else if (!pistolModel && gunMuzzle.parent != transform)
-        {
-            pistolModel = gunMuzzle.parent.gameObject;
-        }
 
-        particleMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Sprites/Default"));
-        bloodMarkMat = CreateBloodMarkMaterial();
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
+        {
+            if (t == transform) continue;
+            string n = t.name.ToLower();
+            if (n.Contains("gun") || n.Contains("rifle") || n.Contains("shotgun"))
+                t.gameObject.SetActive(false);
+        }
 
         if (RogueliteManager.Instance) RogueliteManager.Instance.ApplyRunStatsToPlayer();
     }
 
+    public void AddSnowballs(int amount)
+    {
+        currentAmmo = Mathf.Min(magazineSize, currentAmmo + amount);
+        if (hasShotgun) shotgunAmmo = Mathf.Min(shotgunMagSize, shotgunAmmo + amount);
+        if (hasRifle) rifleAmmo = Mathf.Min(rifleMagSize, rifleAmmo + amount);
+    }
+
     public void UnlockAndEquipShotgun(GameObject prefab, int bonusShells)
     {
-        if (!hasShotgun) { hasShotgun = true; shotgunAmmo = shotgunMagSize; shotgunReserve = bonusShells; }
-        else shotgunReserve += bonusShells;
-
-        if (!shotgunModel && prefab)
-        {
-            Transform handParent = pistolModel ? pistolModel.transform.parent : (gunMuzzle ? gunMuzzle.parent : null);
-            if (handParent)
-            {
-                shotgunModel = Instantiate(prefab, handParent);
-                shotgunModel.transform.localPosition = shotgunLocalPos;
-                shotgunModel.transform.localRotation = Quaternion.Euler(shotgunLocalEuler);
-                foreach (Collider c in shotgunModel.GetComponentsInChildren<Collider>()) Destroy(c);
-            }
-        }
+        if (prefab) cachedShotgunPrefab = prefab;
+        hasShotgun = true;
+        shotgunAmmo = shotgunMagSize;
         SwitchWeapon(1);
     }
 
     public void UnlockAndEquipRifle(GameObject prefab, int bonusAmmo)
     {
-        if (!hasRifle) { hasRifle = true; rifleAmmo = rifleMagSize; rifleReserve = bonusAmmo; }
-        else rifleReserve += bonusAmmo;
-
-        if (!rifleModel && prefab)
-        {
-            Transform handParent = pistolModel ? pistolModel.transform.parent : (gunMuzzle ? gunMuzzle.parent : null);
-            if (handParent)
-            {
-                rifleModel = Instantiate(prefab, handParent);
-                rifleModel.transform.localPosition = rifleLocalPos;
-                rifleModel.transform.localRotation = Quaternion.Euler(rifleLocalEuler);
-                foreach (Collider c in rifleModel.GetComponentsInChildren<Collider>()) Destroy(c);
-
-                var m = new GameObject("RifleMuzzle");
-                m.transform.SetParent(rifleModel.transform, false);
-                m.transform.localPosition = new Vector3(0f, 0.08f, 0.62f);
-                rifleMuzzle = m.transform;
-            }
-        }
+        if (prefab) cachedRiflePrefab = prefab;
+        hasRifle = true;
+        rifleAmmo = rifleMagSize;
         SwitchWeapon(2);
     }
 
@@ -163,12 +104,9 @@ public class TPSController : MonoBehaviour
         reloadProgress = 0f;
         usingShotgun = (slot == 1);
         usingRifle = (slot == 2);
-        anim.isRifleEquipped = usingRifle || usingShotgun;
-
-        if (pistolModel) pistolModel.SetActive(slot == 0);
-        if (shotgunModel) shotgunModel.SetActive(usingShotgun);
-        if (rifleModel) rifleModel.SetActive(usingRifle);
+        anim.isRifleEquipped = false;
     }
+
     void Update()
     {
         if (Keyboard.current == null) return;
@@ -176,7 +114,6 @@ public class TPSController : MonoBehaviour
         if (overdriveTimer > 0f) overdriveTimer -= Time.deltaTime;
         if (dashTimer > 0f) dashTimer -= Time.deltaTime;
         if (blindFireTimer > 0f) blindFireTimer -= Time.deltaTime;
-        if (coverExitCooldown > 0f) coverExitCooldown -= Time.deltaTime;
 
         bool rightClickHeld = Mouse.current != null && Mouse.current.rightButton.isPressed;
         bool shiftHeld = Keyboard.current.leftShiftKey.isPressed;
@@ -187,36 +124,32 @@ public class TPSController : MonoBehaviour
         if (Keyboard.current.digit1Key.wasPressedThisFrame) SwitchWeapon(0);
         if (Keyboard.current.digit2Key.wasPressedThisFrame && hasShotgun) SwitchWeapon(1);
         if (Keyboard.current.digit3Key.wasPressedThisFrame && hasRifle) SwitchWeapon(2);
-
         if (Keyboard.current.qKey.wasPressedThisFrame) TryActivateAbility();
 
-        if (Keyboard.current.fKey.wasPressedThisFrame && !isClimbing)
+        if (Keyboard.current.cKey.wasPressedThisFrame && !isClimbing && !isReloading)
         {
             if (isInCover) ExitCover();
-            else TryEnterCover(Vector3.zero);
+            else if (!TryEnterCover(Vector3.zero)) isCrouching = !isCrouching;
         }
-
         int activeAmmo = ActiveAmmo;
         int activeMag = ActiveMagSize;
-        int activeRes = ActiveReserve;
 
         if (isReloading)
         {
-            reloadProgress += Time.deltaTime / Mathf.Max(reloadDuration, 0.1f);
+            reloadProgress += Time.deltaTime / Mathf.Max(reloadDuration, 0.15f);
             if (reloadProgress >= 1f)
             {
-                int loaded = Mathf.Min(activeMag - activeAmmo, activeRes);
-                if (usingShotgun) { shotgunAmmo += loaded; shotgunReserve -= loaded; }
-                else if (usingRifle) { rifleAmmo += loaded; rifleReserve -= loaded; }
-                else { currentAmmo += loaded; reserveAmmo -= loaded; }
+                if (usingShotgun) shotgunAmmo = shotgunMagSize;
+                else if (usingRifle) rifleAmmo = rifleMagSize;
+                else currentAmmo = magazineSize;
+
                 isReloading = false;
                 reloadProgress = 0f;
             }
         }
-        else if (Keyboard.current.rKey.wasPressedThisFrame && activeAmmo < activeMag && activeRes > 0)
+        else if (Keyboard.current.rKey.wasPressedThisFrame && activeAmmo < activeMag && controller.isGrounded && !isClimbing)
         {
-            isReloading = true;
-            reloadProgress = 0f;
+            StartSnowScoopReload();
         }
 
         bool fireInput = Mouse.current != null && (usingRifle || overdriveTimer > 0f ? Mouse.current.leftButton.isPressed : Mouse.current.leftButton.wasPressedThisFrame);
@@ -224,8 +157,8 @@ public class TPSController : MonoBehaviour
         {
             if (activeAmmo <= 0)
             {
-                if (activeRes > 0) { isReloading = true; reloadProgress = 0f; }
-                CombatAudio.PlayReload();
+                if (controller.isGrounded && !isClimbing)
+                    StartSnowScoopReload();
             }
             else
             {
@@ -241,7 +174,7 @@ public class TPSController : MonoBehaviour
 
                 nextFireTime = Time.time + cd;
                 if (isInCover && !rightClickHeld) blindFireTimer = 0.25f;
-                Shoot(isInCover && !rightClickHeld);
+                ThrowSnowball(isInCover && !rightClickHeld);
             }
         }
 
@@ -252,9 +185,7 @@ public class TPSController : MonoBehaviour
         if (isInCover)
         {
             if (Keyboard.current.spaceKey.wasPressedThisFrame || v < -0.55f)
-            {
                 ExitCover();
-            }
             else
             {
                 UpdateCoverMovement(h, rightClickHeld, camForward);
@@ -262,56 +193,28 @@ public class TPSController : MonoBehaviour
             }
         }
 
-        if (!isClimbing && coverExitCooldown <= 0f && controller.isGrounded && moveDir.sqrMagnitude > 0.1f && !shiftHeld)
-        {
-            if (Physics.SphereCast(transform.position + Vector3.up * 0.6f, 0.22f, moveDir, out RaycastHit pushHit, 0.65f)
-                && !pushHit.collider.CompareTag("Enemy") && !pushHit.collider.isTrigger && Mathf.Abs(pushHit.normal.y) <= 0.35f)
-            {
-                wallPushTimer += Time.deltaTime;
-                if (wallPushTimer >= 0.08f && TryEnterCover(moveDir))
-                {
-                    wallPushTimer = 0f;
-                    return;
-                }
-            }
-            else
-            {
-                wallPushTimer = 0f;
-            }
-        }
-        else
-        {
-            wallPushTimer = 0f;
-        }
         bool nearLadder = false;
         Vector3 p1 = transform.position + Vector3.up * controller.radius;
         Vector3 p2 = transform.position + Vector3.up * (controller.height - controller.radius);
         foreach (Collider col in Physics.OverlapCapsule(p1, p2, controller.radius + 0.35f))
         {
             if (col.transform == transform || col.transform.IsChildOf(transform)) continue;
-            if (col.CompareTag("Ladder") || col.name.ToLower().Contains("ladder"))
-            {
-                nearLadder = true;
-                break;
-            }
+            if (col.CompareTag("Ladder") || col.name.ToLower().Contains("ladder")) { nearLadder = true; break; }
         }
 
         if (nearLadder && (v > 0.1f || (isClimbing && !controller.isGrounded)))
         {
             isClimbing = true;
             isCrouching = false;
+            isReloading = false;
             verticalVelocity = v * climbSpeed;
-            if (Keyboard.current.spaceKey.wasPressedThisFrame)
-            {
-                isClimbing = false;
-                verticalVelocity = jumpForce;
-            }
+            if (Keyboard.current.spaceKey.wasPressedThisFrame) { isClimbing = false; verticalVelocity = jumpForce; }
         }
         else
         {
             isClimbing = false;
             if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
-            if (controller.isGrounded && Keyboard.current.spaceKey.wasPressedThisFrame)
+            if (controller.isGrounded && Keyboard.current.spaceKey.wasPressedThisFrame && !isReloading)
             {
                 verticalVelocity = jumpForce;
                 isCrouching = false;
@@ -319,26 +222,28 @@ public class TPSController : MonoBehaviour
             verticalVelocity += gravity * Time.deltaTime;
         }
 
-        if (!isClimbing && Keyboard.current.cKey.wasPressedThisFrame) isCrouching = !isCrouching;
-        if (shiftHeld && !rightClickHeld) isCrouching = false;
+        if (shiftHeld && !rightClickHeld && !isReloading) isCrouching = false;
 
-        anim.isAiming = rightClickHeld;
+        anim.isAiming = rightClickHeld && !isReloading;
         anim.isCrouching = isCrouching;
         anim.isClimbing = isClimbing;
         anim.isInCover = false;
         anim.isPeekingCover = false;
+        anim.isReloading = isReloading;
+        anim.reloadProgress = reloadProgress;
 
         float footOffset = defaultCenter.y - defaultHeight * 0.5f;
-        controller.height = Mathf.Lerp(controller.height, isCrouching ? defaultHeight * 0.6f : defaultHeight, 12f * Time.deltaTime);
+        bool lowBody = isCrouching || isReloading;
+        controller.height = Mathf.Lerp(controller.height, lowBody ? defaultHeight * 0.6f : defaultHeight, 12f * Time.deltaTime);
         controller.center = new Vector3(defaultCenter.x, footOffset + controller.height * 0.5f, defaultCenter.z);
 
-        bool isMoving = moveDir.magnitude >= 0.1f;
+        bool isMoving = !isReloading && moveDir.magnitude >= 0.1f;
         bool isSprinting = isMoving && shiftHeld && !rightClickHeld && !isCrouching && controller.isGrounded && !isClimbing;
 
         anim.moveState = !isMoving ? 0f : (isSprinting ? 2f : 1f);
-        float currentSpeed = isCrouching ? crouchSpeed : (rightClickHeld ? aimMoveSpeed : (isSprinting ? sprintSpeed : moveSpeed));
+        float currentSpeed = isReloading ? 0f : (isCrouching ? crouchSpeed : (rightClickHeld ? aimMoveSpeed : (isSprinting ? sprintSpeed : moveSpeed)));
 
-        if (rightClickHeld && rotateToCameraWhenAiming && camForward.sqrMagnitude > 0.01f)
+        if (rightClickHeld && rotateToCameraWhenAiming && camForward.sqrMagnitude > 0.01f && !isReloading)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(camForward), aimTurnSpeed * Time.deltaTime);
         else if (isMoving && !isClimbing)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(moveDir), turnSpeed * Time.deltaTime);
@@ -350,6 +255,12 @@ public class TPSController : MonoBehaviour
         anim.verticalSpeed = verticalVelocity;
     }
 
+    private void StartSnowScoopReload()
+    {
+        isReloading = true;
+        reloadProgress = 0f;
+        CombatAudio.PlayReload();
+    }
     private bool TryEnterCover(Vector3 preferredDir)
     {
         Vector3 origin = transform.position + Vector3.up * 0.6f;
@@ -390,11 +301,10 @@ public class TPSController : MonoBehaviour
     {
         isInCover = false;
         isPeekingCover = false;
-        coverExitCooldown = 0.45f;
-        wallPushTimer = 0f;
         anim.isInCover = false;
         anim.isPeekingCover = false;
     }
+
     private void UpdateCoverMovement(float h, bool rightClickHeld, Vector3 camForward)
     {
         if (Mathf.Abs(h) > 0.1f) lastCoverSide = Mathf.Sign(h);
@@ -403,9 +313,9 @@ public class TPSController : MonoBehaviour
         float sideDot = Vector3.Dot(coverRight, Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized);
         float alignedH = sideDot >= 0f ? h : -h;
 
-        isPeekingCover = rightClickHeld || blindFireTimer > 0f;
+        isPeekingCover = (rightClickHeld || blindFireTimer > 0f) && !isReloading;
 
-        if (!isPeekingCover && Mathf.Abs(alignedH) > 0.05f)
+        if (!isPeekingCover && !isReloading && Mathf.Abs(alignedH) > 0.05f)
         {
             Vector3 slideStep = coverRight * (alignedH * coverSlideSpeed * Time.deltaTime);
             Vector3 testPos = coverAnchorPos + slideStep;
@@ -415,17 +325,6 @@ public class TPSController : MonoBehaviour
                 coverAnchorPos = wallHit.point + coverNormal * coverStandOffset;
                 coverAnchorPos.y = transform.position.y;
                 isLowCover = !Physics.Raycast(coverAnchorPos + Vector3.up * 1.25f, -coverNormal, coverDetectDistance + 0.3f);
-            }
-            else
-            {
-                Vector3 wrapDir = (-coverNormal - coverRight * Mathf.Sign(alignedH) * 0.85f).normalized;
-                if (Physics.Raycast(testPos + Vector3.up * 0.6f - coverNormal * 0.45f, wrapDir, out RaycastHit cornerHit, 1.1f)
-                    && Mathf.Abs(cornerHit.normal.y) <= 0.35f)
-                {
-                    coverNormal = Vector3.ProjectOnPlane(cornerHit.normal, Vector3.up).normalized;
-                    coverAnchorPos = cornerHit.point + coverNormal * coverStandOffset;
-                    coverAnchorPos.y = transform.position.y;
-                }
             }
         }
 
@@ -440,24 +339,25 @@ public class TPSController : MonoBehaviour
         Vector3 flatCurrent = new Vector3(transform.position.x, 0f, transform.position.z);
         Vector3 flatTarget = new Vector3(targetPos.x, 0f, targetPos.z);
         Vector3 nextFlat = Vector3.MoveTowards(flatCurrent, flatTarget, coverSnapSpeed * Time.deltaTime);
-        Vector3 moveDelta = (nextFlat - flatCurrent) + Vector3.up * (verticalVelocity * Time.deltaTime);
-        controller.Move(moveDelta);
+        controller.Move((nextFlat - flatCurrent) + Vector3.up * (verticalVelocity * Time.deltaTime));
 
         Quaternion targetRot = isPeekingCover && camForward.sqrMagnitude > 0.01f ? Quaternion.LookRotation(camForward) : Quaternion.LookRotation(coverNormal);
         transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, aimTurnSpeed * Time.deltaTime);
 
         float footOffset = defaultCenter.y - defaultHeight * 0.5f;
-        bool crouchedNow = isLowCover && !isPeekingCover;
+        bool crouchedNow = (isLowCover && !isPeekingCover) || isReloading;
         controller.height = Mathf.Lerp(controller.height, crouchedNow ? defaultHeight * 0.6f : defaultHeight, 14f * Time.deltaTime);
         controller.center = new Vector3(defaultCenter.x, footOffset + controller.height * 0.5f, defaultCenter.z);
 
         anim.isInCover = true;
         anim.isLowCover = isLowCover;
         anim.isPeekingCover = isPeekingCover;
-        anim.isAiming = rightClickHeld;
+        anim.isAiming = rightClickHeld && !isReloading;
         anim.isCrouching = crouchedNow;
+        anim.isReloading = isReloading;
+        anim.reloadProgress = reloadProgress;
         anim.coverMoveDir = alignedH;
-        anim.moveState = (!isPeekingCover && Mathf.Abs(alignedH) > 0.05f) ? 1f : 0f;
+        anim.moveState = (!isPeekingCover && !isReloading && Mathf.Abs(alignedH) > 0.05f) ? 1f : 0f;
         anim.isGrounded = true;
         anim.verticalSpeed = 0f;
     }
@@ -492,22 +392,21 @@ public class TPSController : MonoBehaviour
         else if (rm.equippedAbility == ActiveAbilityType.Overdrive) overdriveTimer = 4f;
     }
 
-    private void Shoot(bool blindFire = false)
+    private void ThrowSnowball(bool blindFire = false)
     {
         anim.PlayShoot();
         Vector3 camFlatForward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
         if (rotateToCameraWhenAiming && camFlatForward.sqrMagnitude > 0.01f)
             transform.rotation = Quaternion.LookRotation(camFlatForward);
 
-        Transform activeMuzzle = usingRifle && rifleMuzzle ? rifleMuzzle : gunMuzzle;
-        Vector3 spawnPos = activeMuzzle ? activeMuzzle.position : transform.position + Vector3.up * 1.35f + transform.forward * 0.55f;
+        Vector3 spawnPos = transform.position + Vector3.up * 1.15f + transform.forward * 0.45f + transform.right * 0.22f;
 
         if (blindFire && isInCover)
         {
             Vector3 coverRight = Vector3.Cross(Vector3.up, coverNormal).normalized;
             spawnPos = isLowCover
-                ? coverAnchorPos + Vector3.up * 1.48f - coverNormal * 0.35f
-                : coverAnchorPos + Vector3.up * 1.25f + coverRight * (lastCoverSide * (coverPeekOffset + 0.15f)) - coverNormal * 0.3f;
+                ? coverAnchorPos + Vector3.up * 1.45f - coverNormal * 0.35f
+                : coverAnchorPos + Vector3.up * 1.2f + coverRight * (lastCoverSide * (coverPeekOffset + 0.15f)) - coverNormal * 0.3f;
         }
 
         Ray camRay = mainCam ? mainCam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)) : new Ray(cameraTransform.position, cameraTransform.forward);
@@ -523,31 +422,32 @@ public class TPSController : MonoBehaviour
             break;
         }
 
-        if (!bulletPrefab) return;
-        CombatAudio.PlayPistolShot(spawnPos, 0.9f);
+        CombatAudio.PlayPistolShot(spawnPos, 0.65f);
         Vector3 baseDir = (aimTargetPoint - spawnPos).normalized;
         int count = usingShotgun ? Mathf.Max(shotgunPellets, 1) : 1;
         float dmgMult = RogueliteManager.Instance ? RogueliteManager.Instance.DamageMultiplier : 1f;
 
         for (int i = 0; i < count; i++)
         {
-            Vector3 pelletDir = baseDir;
+            Vector3 throwDir = baseDir;
             float extraSpread = blindFire ? 3.8f : 0f;
             if (usingShotgun || usingRifle || blindFire)
             {
                 float spread = (usingShotgun ? shotgunSpreadAngle : (usingRifle ? rifleSpreadAngle : 0f)) + extraSpread;
-                pelletDir = (Quaternion.Euler(Random.Range(-spread, spread), Random.Range(-spread, spread), 0f) * baseDir).normalized;
+                throwDir = (Quaternion.Euler(Random.Range(-spread, spread), Random.Range(-spread, spread), 0f) * baseDir).normalized;
             }
 
-            GameObject bulletObj = Instantiate(bulletPrefab, spawnPos, Quaternion.LookRotation(pelletDir) * Quaternion.Euler(bulletModelRotationOffset));
-            bulletObj.transform.localScale = Vector3.one * (usingShotgun ? bulletScale * 0.85f : bulletScale);
-            foreach (Collider col in bulletObj.GetComponentsInChildren<Collider>()) Destroy(col);
+            GameObject ballObj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ballObj.name = "Snowball";
+            Destroy(ballObj.GetComponent<Collider>());
+            ballObj.transform.position = spawnPos;
+            ballObj.transform.localScale = Vector3.one * (usingShotgun ? snowballSize * 0.8f : snowballSize);
 
-            var proj = bulletObj.AddComponent<BulletProjectile>();
-            proj.direction = pelletDir;
-            proj.modelRotationOffset = bulletModelRotationOffset;
-            proj.speed = usingShotgun ? bulletSpeed * 0.85f : (usingRifle ? bulletSpeed * 1.15f : bulletSpeed);
-            proj.baseDamage = (usingShotgun ? shotgunPelletDamage : (usingRifle ? rifleDamage : 25f)) * dmgMult;
+            var proj = ballObj.AddComponent<BulletProjectile>();
+            proj.direction = throwDir;
+            proj.speed = usingShotgun ? throwSpeed * 0.9f : (usingRifle ? throwSpeed * 1.15f : throwSpeed);
+            proj.gravityDrop = 8.5f;
+            proj.baseDamage = (usingShotgun ? shotgunPelletDamage : (usingRifle ? rifleDamage : 28f)) * dmgMult;
             proj.owner = transform;
             proj.tpsCamera = tpsCamera;
             proj.targetTag = targetTag;
@@ -556,37 +456,6 @@ public class TPSController : MonoBehaviour
             proj.bodyHitColor = bodyHitColor;
             proj.headshotColor = headshotColor;
             proj.critHitColor = critHitColor;
-            proj.bloodParticleColor = bloodParticleColor;
-            proj.particleMat = particleMat;
-            proj.bloodMarkMat = bloodMarkMat;
         }
-    }
-
-    private Material CreateBloodMarkMaterial()
-    {
-        int size = 64;
-        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        var center = new Vector2(size * 0.5f, size * 0.5f);
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float dist = Vector2.Distance(new Vector2(x, y), center);
-                float angle = Mathf.Atan2(y - center.y, x - center.x);
-                float edge = size * 0.45f + Mathf.Sin(angle * 7f) * 3.5f + Mathf.Cos(angle * 13f) * 2.5f;
-                tex.SetPixel(x, y, dist <= edge ? new Color(Mathf.Lerp(0.32f, 0.58f, dist / edge), 0.01f, 0.01f, Mathf.Clamp01((edge - dist) / 4f) * 0.92f) : Color.clear);
-            }
-        tex.Apply();
-
-        var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default")) { mainTexture = tex, color = new Color(0.75f, 0.02f, 0.02f, 0.95f) };
-        if (mat.HasProperty("_Surface"))
-        {
-            mat.SetFloat("_Surface", 1f);
-            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            mat.SetInt("_ZWrite", 0);
-            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            mat.renderQueue = 3000;
-        }
-        return mat;
     }
 }
