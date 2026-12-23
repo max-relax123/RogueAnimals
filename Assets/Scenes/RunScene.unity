@@ -276,7 +276,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 907d9f9b57be04a41ba44a2c50fcf0d7, type: 2}
+  - {fileID: 2100000, guid: 51b7e7be02509ee4b99c0873811b66de, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -785,7 +785,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 907d9f9b57be04a41ba44a2c50fcf0d7, type: 2}
+  - {fileID: 2100000, guid: 51b7e7be02509ee4b99c0873811b66de, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -897,7 +897,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 907d9f9b57be04a41ba44a2c50fcf0d7, type: 2}
+  - {fileID: 2100000, guid: 51b7e7be02509ee4b99c0873811b66de, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1250,6 +1250,7 @@ MonoBehaviour:
   rightFlipperBone: {fileID: 0}
   moveState: 0
   isAiming: 0
+  isSwordDrawn: 0
   isCrouching: 0
   isClimbing: 0
   isInCover: 0
@@ -1352,7 +1353,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 907d9f9b57be04a41ba44a2c50fcf0d7, type: 2}
+  - {fileID: 2100000, guid: 51b7e7be02509ee4b99c0873811b66de, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1800,7 +1801,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 907d9f9b57be04a41ba44a2c50fcf0d7, type: 2}
+  - {fileID: 2100000, guid: 51b7e7be02509ee4b99c0873811b66de, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1896,6 +1897,7 @@ MonoBehaviour:
   interactRange: 2.8
   openAngle: -110
   coinAmount: 35
+  expAmount: 85
 --- !u!65 &1569818823
 BoxCollider:
   m_ObjectHideFlags: 0
