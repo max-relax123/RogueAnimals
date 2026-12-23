@@ -15,6 +15,10 @@ public class AnimalAnimations : MonoBehaviour
     public bool isRifleEquipped;
     public bool isCrouching;
     public bool isClimbing;
+    public bool isInCover;
+    public bool isLowCover;
+    public bool isPeekingCover;
+    public float coverMoveDir;
     public bool isGrounded = true;
     public float verticalSpeed;
     public float aimPitch;
@@ -27,7 +31,7 @@ public class AnimalAnimations : MonoBehaviour
     private PlayableGraph graph;
     private AnimationMixerPlayable baseMixer;
     private AnimationClipPlayable walkPlayable, jumpPlayable;
-    private float currentMoveState, crouchBlend, airBlend, shootTimer, waddlePhase, waddleWeight;
+    private float currentMoveState, crouchBlend, airBlend, coverBlend, peekBlend, shootTimer, waddlePhase, waddleWeight;
     private bool wasGrounded = true;
     private Vector3 defaultBodyLocalScale = Vector3.one;
 
@@ -121,7 +125,6 @@ public class AnimalAnimations : MonoBehaviour
         output.SetSourcePlayable(baseMixer);
         graph.Play();
     }
-
     void Update()
     {
         bool inAir = !isGrounded && !isClimbing;
@@ -131,8 +134,12 @@ public class AnimalAnimations : MonoBehaviour
 
         float targetMove = isClimbing ? Mathf.Clamp01(Mathf.Abs(verticalSpeed) * 0.25f) : moveState;
         currentMoveState = Mathf.MoveTowards(currentMoveState, targetMove, 12f * Time.deltaTime);
-        crouchBlend = (inAir || isClimbing) ? 0f : Mathf.MoveTowards(crouchBlend, isCrouching ? 1f : 0f, 14f * Time.deltaTime);
+
+        bool effectiveCrouch = isCrouching || (isInCover && isLowCover && !isPeekingCover);
+        crouchBlend = (inAir || isClimbing) ? 0f : Mathf.MoveTowards(crouchBlend, effectiveCrouch ? 1f : 0f, 14f * Time.deltaTime);
         airBlend = Mathf.MoveTowards(airBlend, inAir ? 1f : 0f, 16f * Time.deltaTime);
+        coverBlend = Mathf.MoveTowards(coverBlend, isInCover ? 1f : 0f, 14f * Time.deltaTime);
+        peekBlend = Mathf.MoveTowards(peekBlend, (isInCover && isPeekingCover) ? 1f : 0f, 14f * Time.deltaTime);
 
         float walkBlend = Mathf.Clamp01(currentMoveState);
         if (walkPlayable.IsValid())
@@ -140,6 +147,7 @@ public class AnimalAnimations : MonoBehaviour
             float sprintRatio = Mathf.Clamp01(currentMoveState - 1f);
             float animSpeed = Mathf.Lerp(1.15f, sprintAnimSpeed, sprintRatio);
             if (isClimbing) animSpeed = 1.4f;
+            else if (isInCover) animSpeed = 1.05f;
             walkPlayable.SetSpeed(animSpeed);
         }
 
@@ -181,7 +189,10 @@ public class AnimalAnimations : MonoBehaviour
         float waddleZ = Mathf.Sin(waddlePhase) * waddleRollAngle * waddleWeight * sprintBoost;
         float waddleForward = Mathf.Abs(Mathf.Cos(waddlePhase)) * 1.5f * waddleWeight * sprintBoost;
 
-        Quaternion additiveOffset = Quaternion.Euler(pitch * 0.55f + recoilPitch + waddleForward, 0f, waddleZ);
+        float coverBackLean = -12f * coverBlend * (1f - peekBlend);
+        float peekLeanZ = -18f * coverMoveDir * peekBlend;
+
+        Quaternion additiveOffset = Quaternion.Euler(pitch * 0.55f + recoilPitch + waddleForward + coverBackLean, 0f, waddleZ + peekLeanZ);
         bodyAimBone.localRotation = bodyAimBone.localRotation * additiveOffset;
 
         bodyAimBone.localScale = new Vector3(

@@ -487,8 +487,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 4.00727, y: 1.62674, z: 2.008186}
-  m_Center: {x: -0.11675092, y: 0.31336823, z: -0.072672345}
+  m_Size: {x: 4.223117, y: 1.62674, z: 2.1554832}
+  m_Center: {x: -0.020491172, y: 0.31336823, z: -0.14632016}
 --- !u!1 &1128945741
 GameObject:
   m_ObjectHideFlags: 0
@@ -866,7 +866,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5206313040890533700, guid: 9e3b27c8a8caf624ab038a1806fc72e3, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 24.681198
+      value: 24.333
       objectReference: {fileID: 0}
     - target: {fileID: 5206313040890533700, guid: 9e3b27c8a8caf624ab038a1806fc72e3, type: 3}
       propertyPath: m_LocalPosition.y

@@ -11,12 +11,16 @@ public class TPSController : MonoBehaviour
     public bool rotateToCameraWhenAiming = true;
     public Transform cameraTransform, gunMuzzle, rifleMuzzle;
     public GameObject bulletPrefab, pistolModel, shotgunModel, rifleModel;
-    public float bulletScale = 0.03f, bulletSpeed = 160f, moveSpeed = 6.5f, sprintSpeed = 11.5f, crouchSpeed = 3.2f, aimMoveSpeed = 4.0f, climbSpeed = 5.2f, turnSpeed = 14f, aimTurnSpeed = 22f, gravity = -18f, jumpForce = 8.8f, shootRange = 100f, fireCooldown = 0.2f;
+    public float bulletScale = 0.03f, bulletSpeed = 160f, moveSpeed = 6.5f, sprintSpeed = 11.5f, crouchSpeed = 3.2f, aimMoveSpeed = 4.0f, climbSpeed = 5.2f, coverSlideSpeed = 4.8f, turnSpeed = 14f, aimTurnSpeed = 22f, gravity = -18f, jumpForce = 8.8f, shootRange = 100f, fireCooldown = 0.2f;
+    public float coverDetectDistance = 2.3f, coverStandOffset = 0.38f, coverPeekOffset = 0.68f, coverSnapSpeed = 18f;
     public int magazineSize = 15, currentAmmo = 15, reserveAmmo = 90;
     public float reloadDuration = 1.2f;
     public bool isReloading;
     public float reloadProgress;
     public bool isClimbing;
+    public bool isInCover;
+    public bool isLowCover;
+    public bool isPeekingCover;
 
     public bool hasShotgun, usingShotgun;
     public int shotgunMagSize = 6, shotgunAmmo = 6, shotgunReserve = 24, shotgunPellets = 8;
@@ -39,16 +43,16 @@ public class TPSController : MonoBehaviour
     public int ActiveAmmo => usingShotgun ? shotgunAmmo : (usingRifle ? rifleAmmo : currentAmmo);
     public int ActiveMagSize => usingShotgun ? shotgunMagSize : (usingRifle ? rifleMagSize : magazineSize);
     public int ActiveReserve => usingShotgun ? shotgunReserve : (usingRifle ? rifleReserve : reserveAmmo);
-    public bool IsCrouching => isCrouching;
+    public bool IsCrouching => isCrouching || (isInCover && isLowCover && !isPeekingCover);
 
     private CharacterController controller;
     private AnimalAnimations anim;
     private Camera mainCam;
     private TPSCamera tpsCamera;
-    private float verticalVelocity, nextFireTime, defaultHeight, overdriveTimer, dashTimer;
+    private float verticalVelocity, nextFireTime, defaultHeight, overdriveTimer, dashTimer, blindFireTimer, wallPushTimer, coverExitCooldown, lastCoverSide = 1f;
     private Material particleMat, bloodMarkMat;
     private bool isCrouching;
-    private Vector3 defaultCenter, dashVelocity;
+    private Vector3 defaultCenter, dashVelocity, coverNormal, coverAnchorPos;
 
 #if UNITY_EDITOR
     void Reset() => AutoAssignReferences();
@@ -66,7 +70,6 @@ public class TPSController : MonoBehaviour
                 if (t.name == "GunMuzzle") { gunMuzzle = t; break; }
     }
 #endif
-
     void Start()
     {
         controller = GetComponent<CharacterController>();
@@ -107,6 +110,7 @@ public class TPSController : MonoBehaviour
 
         if (RogueliteManager.Instance) RogueliteManager.Instance.ApplyRunStatsToPlayer();
     }
+
     public void UnlockAndEquipShotgun(GameObject prefab, int bonusShells)
     {
         if (!hasShotgun) { hasShotgun = true; shotgunAmmo = shotgunMagSize; shotgunReserve = bonusShells; }
@@ -165,13 +169,14 @@ public class TPSController : MonoBehaviour
         if (shotgunModel) shotgunModel.SetActive(usingShotgun);
         if (rifleModel) rifleModel.SetActive(usingRifle);
     }
-
     void Update()
     {
         if (Keyboard.current == null) return;
 
         if (overdriveTimer > 0f) overdriveTimer -= Time.deltaTime;
         if (dashTimer > 0f) dashTimer -= Time.deltaTime;
+        if (blindFireTimer > 0f) blindFireTimer -= Time.deltaTime;
+        if (coverExitCooldown > 0f) coverExitCooldown -= Time.deltaTime;
 
         bool rightClickHeld = Mouse.current != null && Mouse.current.rightButton.isPressed;
         bool shiftHeld = Keyboard.current.leftShiftKey.isPressed;
@@ -184,6 +189,12 @@ public class TPSController : MonoBehaviour
         if (Keyboard.current.digit3Key.wasPressedThisFrame && hasRifle) SwitchWeapon(2);
 
         if (Keyboard.current.qKey.wasPressedThisFrame) TryActivateAbility();
+
+        if (Keyboard.current.fKey.wasPressedThisFrame && !isClimbing)
+        {
+            if (isInCover) ExitCover();
+            else TryEnterCover(Vector3.zero);
+        }
 
         int activeAmmo = ActiveAmmo;
         int activeMag = ActiveMagSize;
@@ -229,13 +240,49 @@ public class TPSController : MonoBehaviour
                 if (overdriveTimer > 0f) cd *= 0.45f;
 
                 nextFireTime = Time.time + cd;
-                Shoot();
+                if (isInCover && !rightClickHeld) blindFireTimer = 0.25f;
+                Shoot(isInCover && !rightClickHeld);
             }
         }
+
         Vector3 camForward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
         Vector3 camRight = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized;
         Vector3 moveDir = (camForward * v + camRight * h).normalized;
 
+        if (isInCover)
+        {
+            if (Keyboard.current.spaceKey.wasPressedThisFrame || v < -0.55f)
+            {
+                ExitCover();
+            }
+            else
+            {
+                UpdateCoverMovement(h, rightClickHeld, camForward);
+                return;
+            }
+        }
+
+        if (!isClimbing && coverExitCooldown <= 0f && controller.isGrounded && moveDir.sqrMagnitude > 0.1f && !shiftHeld)
+        {
+            if (Physics.SphereCast(transform.position + Vector3.up * 0.6f, 0.22f, moveDir, out RaycastHit pushHit, 0.65f)
+                && !pushHit.collider.CompareTag("Enemy") && !pushHit.collider.isTrigger && Mathf.Abs(pushHit.normal.y) <= 0.35f)
+            {
+                wallPushTimer += Time.deltaTime;
+                if (wallPushTimer >= 0.08f && TryEnterCover(moveDir))
+                {
+                    wallPushTimer = 0f;
+                    return;
+                }
+            }
+            else
+            {
+                wallPushTimer = 0f;
+            }
+        }
+        else
+        {
+            wallPushTimer = 0f;
+        }
         bool nearLadder = false;
         Vector3 p1 = transform.position + Vector3.up * controller.radius;
         Vector3 p2 = transform.position + Vector3.up * (controller.height - controller.radius);
@@ -278,6 +325,8 @@ public class TPSController : MonoBehaviour
         anim.isAiming = rightClickHeld;
         anim.isCrouching = isCrouching;
         anim.isClimbing = isClimbing;
+        anim.isInCover = false;
+        anim.isPeekingCover = false;
 
         float footOffset = defaultCenter.y - defaultHeight * 0.5f;
         controller.height = Mathf.Lerp(controller.height, isCrouching ? defaultHeight * 0.6f : defaultHeight, 12f * Time.deltaTime);
@@ -301,6 +350,118 @@ public class TPSController : MonoBehaviour
         anim.verticalSpeed = verticalVelocity;
     }
 
+    private bool TryEnterCover(Vector3 preferredDir)
+    {
+        Vector3 origin = transform.position + Vector3.up * 0.6f;
+        Vector3[] dirs = preferredDir.sqrMagnitude > 0.01f
+            ? new[] { preferredDir, transform.forward, cameraTransform.forward }
+            : new[] { transform.forward, cameraTransform.forward, -transform.right, transform.right, -transform.forward };
+
+        RaycastHit bestHit = default;
+        float bestDist = float.MaxValue;
+
+        foreach (Vector3 d in dirs)
+        {
+            Vector3 flatD = Vector3.ProjectOnPlane(d, Vector3.up).normalized;
+            if (flatD.sqrMagnitude < 0.01f) continue;
+            if (Physics.SphereCast(origin, 0.18f, flatD, out RaycastHit hit, coverDetectDistance))
+            {
+                if (hit.transform == transform || hit.transform.IsChildOf(transform)) continue;
+                if (hit.collider.CompareTag("Enemy") || hit.collider.isTrigger) continue;
+                if (Mathf.Abs(hit.normal.y) > 0.35f) continue;
+                if (hit.distance < bestDist) { bestDist = hit.distance; bestHit = hit; }
+            }
+        }
+
+        if (bestHit.collider != null)
+        {
+            isInCover = true;
+            isCrouching = false;
+            coverNormal = Vector3.ProjectOnPlane(bestHit.normal, Vector3.up).normalized;
+            coverAnchorPos = bestHit.point + coverNormal * coverStandOffset;
+            coverAnchorPos.y = transform.position.y;
+            isLowCover = !Physics.Raycast(coverAnchorPos + Vector3.up * 1.25f, -coverNormal, coverDetectDistance + 0.3f);
+            return true;
+        }
+        return false;
+    }
+
+    private void ExitCover()
+    {
+        isInCover = false;
+        isPeekingCover = false;
+        coverExitCooldown = 0.45f;
+        wallPushTimer = 0f;
+        anim.isInCover = false;
+        anim.isPeekingCover = false;
+    }
+    private void UpdateCoverMovement(float h, bool rightClickHeld, Vector3 camForward)
+    {
+        if (Mathf.Abs(h) > 0.1f) lastCoverSide = Mathf.Sign(h);
+
+        Vector3 coverRight = Vector3.Cross(Vector3.up, coverNormal).normalized;
+        float sideDot = Vector3.Dot(coverRight, Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized);
+        float alignedH = sideDot >= 0f ? h : -h;
+
+        isPeekingCover = rightClickHeld || blindFireTimer > 0f;
+
+        if (!isPeekingCover && Mathf.Abs(alignedH) > 0.05f)
+        {
+            Vector3 slideStep = coverRight * (alignedH * coverSlideSpeed * Time.deltaTime);
+            Vector3 testPos = coverAnchorPos + slideStep;
+            if (Physics.SphereCast(testPos + Vector3.up * 0.6f, 0.16f, -coverNormal, out RaycastHit wallHit, coverDetectDistance))
+            {
+                coverNormal = Vector3.ProjectOnPlane(wallHit.normal, Vector3.up).normalized;
+                coverAnchorPos = wallHit.point + coverNormal * coverStandOffset;
+                coverAnchorPos.y = transform.position.y;
+                isLowCover = !Physics.Raycast(coverAnchorPos + Vector3.up * 1.25f, -coverNormal, coverDetectDistance + 0.3f);
+            }
+            else
+            {
+                Vector3 wrapDir = (-coverNormal - coverRight * Mathf.Sign(alignedH) * 0.85f).normalized;
+                if (Physics.Raycast(testPos + Vector3.up * 0.6f - coverNormal * 0.45f, wrapDir, out RaycastHit cornerHit, 1.1f)
+                    && Mathf.Abs(cornerHit.normal.y) <= 0.35f)
+                {
+                    coverNormal = Vector3.ProjectOnPlane(cornerHit.normal, Vector3.up).normalized;
+                    coverAnchorPos = cornerHit.point + coverNormal * coverStandOffset;
+                    coverAnchorPos.y = transform.position.y;
+                }
+            }
+        }
+
+        Vector3 targetPos = coverAnchorPos;
+        if (isPeekingCover)
+        {
+            float peekSign = Mathf.Abs(alignedH) > 0.1f ? Mathf.Sign(alignedH) : lastCoverSide;
+            targetPos += isLowCover ? Vector3.zero : (coverRight * (peekSign * coverPeekOffset));
+        }
+
+        verticalVelocity = controller.isGrounded ? -2f : verticalVelocity + gravity * Time.deltaTime;
+        Vector3 flatCurrent = new Vector3(transform.position.x, 0f, transform.position.z);
+        Vector3 flatTarget = new Vector3(targetPos.x, 0f, targetPos.z);
+        Vector3 nextFlat = Vector3.MoveTowards(flatCurrent, flatTarget, coverSnapSpeed * Time.deltaTime);
+        Vector3 moveDelta = (nextFlat - flatCurrent) + Vector3.up * (verticalVelocity * Time.deltaTime);
+        controller.Move(moveDelta);
+
+        Quaternion targetRot = isPeekingCover && camForward.sqrMagnitude > 0.01f ? Quaternion.LookRotation(camForward) : Quaternion.LookRotation(coverNormal);
+        transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, aimTurnSpeed * Time.deltaTime);
+
+        float footOffset = defaultCenter.y - defaultHeight * 0.5f;
+        bool crouchedNow = isLowCover && !isPeekingCover;
+        controller.height = Mathf.Lerp(controller.height, crouchedNow ? defaultHeight * 0.6f : defaultHeight, 14f * Time.deltaTime);
+        controller.center = new Vector3(defaultCenter.x, footOffset + controller.height * 0.5f, defaultCenter.z);
+
+        anim.isInCover = true;
+        anim.isLowCover = isLowCover;
+        anim.isPeekingCover = isPeekingCover;
+        anim.isAiming = rightClickHeld;
+        anim.isCrouching = crouchedNow;
+        anim.coverMoveDir = alignedH;
+        anim.moveState = (!isPeekingCover && Mathf.Abs(alignedH) > 0.05f) ? 1f : 0f;
+        anim.isGrounded = true;
+        anim.verticalSpeed = 0f;
+    }
+
     void OnControllerColliderHit(ControllerColliderHit hit)
     {
         Rigidbody rb = hit.collider.attachedRigidbody;
@@ -316,34 +477,22 @@ public class TPSController : MonoBehaviour
     {
         var rm = RogueliteManager.Instance;
         if (!rm || rm.equippedAbility == ActiveAbilityType.None || rm.abilityTimer > 0f) return;
-
         rm.abilityTimer = rm.abilityCooldown;
 
-        if (rm.equippedAbility == ActiveAbilityType.Dash)
-        {
-            dashTimer = 0.22f;
-            dashVelocity = transform.forward * 22f;
-        }
+        if (rm.equippedAbility == ActiveAbilityType.Dash) { ExitCover(); dashTimer = 0.22f; dashVelocity = transform.forward * 22f; }
         else if (rm.equippedAbility == ActiveAbilityType.Shockwave)
         {
             foreach (Collider col in Physics.OverlapSphere(transform.position, 6.5f))
             {
                 if (col.transform == transform || col.transform.IsChildOf(transform)) continue;
                 Health hp = col.GetComponentInParent<Health>();
-                if (hp && !hp.isDead)
-                {
-                    Vector3 pushDir = (col.transform.position - transform.position).normalized;
-                    hp.TakeDamage(45f * rm.DamageMultiplier, col.transform.position, pushDir);
-                }
+                if (hp && !hp.isDead) hp.TakeDamage(45f * rm.DamageMultiplier, col.transform.position, (col.transform.position - transform.position).normalized);
             }
         }
-        else if (rm.equippedAbility == ActiveAbilityType.Overdrive)
-        {
-            overdriveTimer = 4f;
-        }
+        else if (rm.equippedAbility == ActiveAbilityType.Overdrive) overdriveTimer = 4f;
     }
 
-    private void Shoot()
+    private void Shoot(bool blindFire = false)
     {
         anim.PlayShoot();
         Vector3 camFlatForward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
@@ -352,6 +501,14 @@ public class TPSController : MonoBehaviour
 
         Transform activeMuzzle = usingRifle && rifleMuzzle ? rifleMuzzle : gunMuzzle;
         Vector3 spawnPos = activeMuzzle ? activeMuzzle.position : transform.position + Vector3.up * 1.35f + transform.forward * 0.55f;
+
+        if (blindFire && isInCover)
+        {
+            Vector3 coverRight = Vector3.Cross(Vector3.up, coverNormal).normalized;
+            spawnPos = isLowCover
+                ? coverAnchorPos + Vector3.up * 1.48f - coverNormal * 0.35f
+                : coverAnchorPos + Vector3.up * 1.25f + coverRight * (lastCoverSide * (coverPeekOffset + 0.15f)) - coverNormal * 0.3f;
+        }
 
         Ray camRay = mainCam ? mainCam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)) : new Ray(cameraTransform.position, cameraTransform.forward);
         Vector3 aimTargetPoint = camRay.origin + camRay.direction * shootRange;
@@ -375,9 +532,10 @@ public class TPSController : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             Vector3 pelletDir = baseDir;
-            if (usingShotgun || usingRifle)
+            float extraSpread = blindFire ? 3.8f : 0f;
+            if (usingShotgun || usingRifle || blindFire)
             {
-                float spread = usingShotgun ? shotgunSpreadAngle : rifleSpreadAngle;
+                float spread = (usingShotgun ? shotgunSpreadAngle : (usingRifle ? rifleSpreadAngle : 0f)) + extraSpread;
                 pelletDir = (Quaternion.Euler(Random.Range(-spread, spread), Random.Range(-spread, spread), 0f) * baseDir).normalized;
             }
 
