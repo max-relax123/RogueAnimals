@@ -141,11 +141,19 @@ MonoBehaviour:
   jumpClip: {fileID: 7400000, guid: d05f86f32079d9a4bbbe1d31f2d68428, type: 2}
   fallClip: {fileID: 0}
   bodyAimBone: {fileID: 0}
+  leftFlipperBone: {fileID: 0}
+  rightFlipperBone: {fileID: 0}
   moveState: 0
   isAiming: 0
-  isRifleEquipped: 0
+  isSwordDrawn: 0
   isCrouching: 0
   isClimbing: 0
+  isInCover: 0
+  isLowCover: 0
+  isPeekingCover: 0
+  isReloading: 0
+  reloadProgress: 0
+  coverMoveDir: 0
   isGrounded: 1
   verticalSpeed: 0
   aimPitch: 0
@@ -197,11 +205,19 @@ MonoBehaviour:
   jumpClip: {fileID: 7400000, guid: d05f86f32079d9a4bbbe1d31f2d68428, type: 2}
   fallClip: {fileID: 0}
   bodyAimBone: {fileID: 0}
+  leftFlipperBone: {fileID: 0}
+  rightFlipperBone: {fileID: 0}
   moveState: 0
   isAiming: 0
-  isRifleEquipped: 0
+  isSwordDrawn: 0
   isCrouching: 0
   isClimbing: 0
+  isInCover: 0
+  isLowCover: 0
+  isPeekingCover: 0
+  isReloading: 0
+  reloadProgress: 0
+  coverMoveDir: 0
   isGrounded: 1
   verticalSpeed: 0
   aimPitch: 0
@@ -296,7 +312,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 51b7e7be02509ee4b99c0873811b66de, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -487,8 +503,22 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 4.223117, y: 1.62674, z: 2.1554832}
-  m_Center: {x: -0.020491172, y: 0.31336823, z: -0.14632016}
+  m_Size: {x: 4.223117, y: 1.62674, z: 2.530508}
+  m_Center: {x: -0.020491172, y: 0.31336823, z: -0.41549948}
+--- !u!114 &879862271
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 879862268}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db396ef7d80212a4f8015762931cc4e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HubShopStation
+  interactRange: 3
+  promptText: '[E] OPEN SHOP & WARDROBE'
 --- !u!1 &1128945741
 GameObject:
   m_ObjectHideFlags: 0
@@ -616,6 +646,93 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1 &1304879006
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1304879008}
+  - component: {fileID: 1304879007}
+  m_Layer: 0
+  m_Name: RogueliteManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1304879007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1304879006}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d24ea9a9500d54c4cbb359599e00f308, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RogueliteManager
+  isHubScene: 1
+  hubSceneName: HubScene
+  runSceneName: RunScene
+  totalCoins: 0
+  runCoins: 0
+  currentStage: 1
+  playerLevel: 1
+  currentExp: 0
+  expToNextLevel: 100
+  pendingLevelUpChoices: 0
+  currentPerkChoices: 000000000000000000000000
+  hpUpgradeLevel: 0
+  damageUpgradeLevel: 0
+  speedUpgradeLevel: 0
+  reloadUpgradeLevel: 0
+  capacityUpgradeLevel: 0
+  snowSwordPurchased: 0
+  dashDiscovered: 0
+  dashUnlocked: 0
+  shockwaveDiscovered: 0
+  shockwaveUnlocked: 0
+  overdriveDiscovered: 0
+  overdriveUnlocked: 0
+  santaHatOwned: 0
+  iceCrownOwned: 0
+  redScarfOwned: 0
+  coolShadesOwned: 0
+  equippedCosmetic: 0
+  runHpStacks: 0
+  runSnowballStacks: 0
+  runDamageStacks: 0
+  runReloadStacks: 0
+  runSpeedStacks: 0
+  runCritStacks: 0
+  runGreedStacks: 0
+  runCooldownStacks: 0
+  runSwordStacks: 0
+  savedCurrentHealth: -1
+  savedSnowballAmmo: 5
+  activePowers: 
+  equippedAbility: 0
+  baseAbilityCooldown: 6
+  abilityTimer: 0
+--- !u!4 &1304879008
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1304879006}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 22.6663, y: 3.36851, z: -58.36418}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1600427404
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -678,11 +795,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3878900086417316766, guid: dd1bd7caf57919448b3f27e5c2a2bfe1, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.393
+      value: -0.391
       objectReference: {fileID: 0}
     - target: {fileID: 3878900086417316766, guid: dd1bd7caf57919448b3f27e5c2a2bfe1, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.43
+      value: -0.422
       objectReference: {fileID: 0}
     - target: {fileID: 3878900086417316766, guid: dd1bd7caf57919448b3f27e5c2a2bfe1, type: 3}
       propertyPath: m_LocalRotation.w
@@ -851,6 +968,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4637474643245373295, guid: dd1bd7caf57919448b3f27e5c2a2bfe1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 879862270}
+    - targetCorrespondingSourceObject: {fileID: 4637474643245373295, guid: dd1bd7caf57919448b3f27e5c2a2bfe1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 879862271}
   m_SourcePrefab: {fileID: 100100000, guid: dd1bd7caf57919448b3f27e5c2a2bfe1, type: 3}
 --- !u!1001 &1845400973
 PrefabInstance:
@@ -1084,3 +1204,4 @@ SceneRoots:
   - {fileID: 1845400973}
   - {fileID: 866728329}
   - {fileID: 637133833}
+  - {fileID: 1304879008}

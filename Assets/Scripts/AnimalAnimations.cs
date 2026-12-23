@@ -12,7 +12,7 @@ public class AnimalAnimations : MonoBehaviour
     public Transform bodyAimBone, leftFlipperBone, rightFlipperBone;
     public float moveState;
     public bool isAiming;
-    public bool isRifleEquipped;
+    public bool isSwordDrawn;
     public bool isCrouching;
     public bool isClimbing;
     public bool isInCover;
@@ -33,7 +33,8 @@ public class AnimalAnimations : MonoBehaviour
     private PlayableGraph graph;
     private AnimationMixerPlayable baseMixer;
     private AnimationClipPlayable walkPlayable, jumpPlayable;
-    private float currentMoveState, crouchBlend, airBlend, coverBlend, peekBlend, reloadBlend, throwTimer, waddlePhase, waddleWeight;
+    private float currentMoveState, crouchBlend, airBlend, coverBlend, peekBlend, reloadBlend, throwTimer, slashTimer, waddlePhase, waddleWeight;
+    private int slashComboDir = 1;
     private bool wasGrounded = true;
     private Vector3 defaultBodyLocalScale = Vector3.one;
 
@@ -175,6 +176,7 @@ public class AnimalAnimations : MonoBehaviour
         }
 
         if (throwTimer > 0f) throwTimer -= Time.deltaTime;
+        if (slashTimer > 0f) slashTimer -= Time.deltaTime;
     }
 
     void LateUpdate()
@@ -186,14 +188,25 @@ public class AnimalAnimations : MonoBehaviour
         }
 
         float throwNorm = throwTimer > 0f ? 1f - Mathf.Clamp01(throwTimer / 0.24f) : 0f;
+        float slashNorm = slashTimer > 0f ? 1f - Mathf.Clamp01(slashTimer / 0.34f) : 0f;
         float scoopWave = isReloading ? Mathf.Sin(Mathf.Clamp01(reloadProgress) * Mathf.PI) : 0f;
         float scoopGather = isReloading ? Mathf.Sin(reloadProgress * Mathf.PI * 4f) * 0.25f : 0f;
+
+        float slashCurve = 0f;
+        if (slashTimer > 0f)
+        {
+            if (slashNorm < 0.25f) slashCurve = Mathf.Lerp(0f, -0.45f, slashNorm / 0.25f);
+            else if (slashNorm < 0.65f) slashCurve = Mathf.SmoothStep(-0.45f, 1.15f, (slashNorm - 0.25f) / 0.40f);
+            else slashCurve = Mathf.Lerp(1.15f, 0f, (slashNorm - 0.65f) / 0.35f);
+        }
 
         if (bodyAimBone)
         {
             float pitch = (isAiming || throwTimer > 0f) && !isReloading ? Mathf.Clamp(aimPitch, -40f, 40f) : 0f;
-            float throwTorsoTwist = throwTimer > 0f ? Mathf.Lerp(-22f, 24f, throwNorm) : 0f;
-            float throwTorsoPitch = throwTimer > 0f ? Mathf.Lerp(-12f, 16f, throwNorm) : 0f;
+            float throwTorsoTwist = throwTimer > 0f ? Mathf.Lerp(-20f, 22f, throwNorm) : 0f;
+            float throwTorsoPitch = throwTimer > 0f ? Mathf.Lerp(-10f, 14f, throwNorm) : 0f;
+            float slashTorsoTwist = slashCurve * 36f * slashComboDir;
+            float slashTorsoPitch = Mathf.Abs(slashCurve) * 14f;
 
             float sprintBoost = Mathf.Lerp(0.45f, 0.85f, Mathf.Clamp01(currentMoveState - 1f));
             float waddleZ = Mathf.Sin(waddlePhase) * waddleRollAngle * waddleWeight * sprintBoost;
@@ -201,13 +214,11 @@ public class AnimalAnimations : MonoBehaviour
 
             float coverBackLean = -12f * coverBlend * (1f - peekBlend);
             float peekLeanZ = -18f * coverMoveDir * peekBlend;
-
-            // Arch forward toward the ground when scooping snowballs
             float scoopArchPitch = (48f * scoopWave + scoopGather * 12f) * reloadBlend;
 
             Quaternion additiveOffset = Quaternion.Euler(
-                pitch * 0.55f + throwTorsoPitch + waddleForward + coverBackLean + scoopArchPitch,
-                throwTorsoTwist,
+                pitch * 0.55f + throwTorsoPitch + slashTorsoPitch + waddleForward + coverBackLean + scoopArchPitch,
+                throwTorsoTwist + slashTorsoTwist,
                 waddleZ + peekLeanZ
             );
             bodyAimBone.localRotation = bodyAimBone.localRotation * additiveOffset;
@@ -220,11 +231,10 @@ public class AnimalAnimations : MonoBehaviour
             );
         }
 
-        // Two-handed snowball scoop on ground + throwing flipper motion
         if (leftFlipperBone)
         {
             float leftReachDown = (58f * scoopWave + scoopGather * 28f) * reloadBlend;
-            float leftBalance = throwTimer > 0f ? Mathf.Lerp(15f, -20f, throwNorm) : 0f;
+            float leftBalance = throwTimer > 0f ? Mathf.Lerp(15f, -20f, throwNorm) : (-slashCurve * 24f);
             leftFlipperBone.localRotation = leftFlipperBone.localRotation * Quaternion.Euler(leftReachDown, 0f, -leftReachDown * 0.65f + leftBalance);
         }
 
@@ -232,13 +242,25 @@ public class AnimalAnimations : MonoBehaviour
         {
             float rightReachDown = (58f * scoopWave - scoopGather * 28f) * reloadBlend;
             float rightThrowSwing = throwTimer > 0f ? Mathf.Lerp(-65f, 75f, throwNorm) : 0f;
-            rightFlipperBone.localRotation = rightFlipperBone.localRotation * Quaternion.Euler(rightReachDown + rightThrowSwing, 0f, rightReachDown * 0.65f);
+            float swordReadyPitch = (isSwordDrawn && !isReloading && slashTimer <= 0f) ? -18f : 0f;
+            float swordReadyRoll = (isSwordDrawn && !isReloading && slashTimer <= 0f) ? 24f : 0f;
+            float swordSlashPitch = slashCurve * 78f;
+            float swordSlashYaw = slashCurve * 52f * slashComboDir;
+
+            rightFlipperBone.localRotation = rightFlipperBone.localRotation * Quaternion.Euler(
+                rightReachDown + rightThrowSwing + swordReadyPitch + swordSlashPitch,
+                swordSlashYaw,
+                rightReachDown * 0.65f + swordReadyRoll
+            );
         }
     }
 
-    public void PlayShoot()
+    public void PlayShoot() => throwTimer = 0.24f;
+
+    public void PlaySwordSlash()
     {
-        throwTimer = 0.24f;
+        slashTimer = 0.34f;
+        slashComboDir = -slashComboDir;
     }
 
     void OnDestroy()

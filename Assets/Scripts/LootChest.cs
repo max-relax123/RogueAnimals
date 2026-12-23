@@ -1,20 +1,17 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
 
-public enum ChestRewardType { Coins, Shotgun, Rifle, Ammo, Medkit, Power, Ability }
+public enum ChestRewardType { Coins, Exp }
 
 public class LootChest : MonoBehaviour
 {
     public ChestRewardType rewardType = ChestRewardType.Coins;
-    public bool randomizeReward = false;
+    public bool randomizeReward = true;
     public Transform lidTransform;
-    public GameObject shotgunPrefab, riflePrefab;
     public float interactRange = 2.8f;
     public float openAngle = -110f;
-    public int coinAmount = 35;
+    public int coinAmount = 40;
+    public int expAmount = 85;
 
     private bool isOpened, playerInRange, animFinished;
     private float lidProgress, popupTimer;
@@ -25,26 +22,6 @@ public class LootChest : MonoBehaviour
     private string rewardText = "";
     private Color rewardColor = new Color(1f, 0.85f, 0.2f, 1f);
     private GUIStyle promptStyle, popupStyle;
-
-#if UNITY_EDITOR
-    void Reset() => AutoFindWeaponPrefabs();
-    void OnValidate() { if (!shotgunPrefab || !riflePrefab) AutoFindWeaponPrefabs(); }
-
-    private void AutoFindWeaponPrefabs()
-    {
-        if (!shotgunPrefab)
-        {
-            string[] g = AssetDatabase.FindAssets("shotgun t:Prefab");
-            if (g.Length > 0) shotgunPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(g[0]));
-        }
-        if (!riflePrefab)
-        {
-            string[] g = AssetDatabase.FindAssets("rifle t:Prefab");
-            if (g.Length == 0) g = AssetDatabase.FindAssets("assault t:Prefab");
-            if (g.Length > 0) riflePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(g[0]));
-        }
-    }
-#endif
 
     void Start()
     {
@@ -135,69 +112,24 @@ public class LootChest : MonoBehaviour
         }
 
         if (randomizeReward)
-            rewardType = (ChestRewardType)Random.Range(0, 7);
+            rewardType = Random.value > 0.45f ? ChestRewardType.Coins : ChestRewardType.Exp;
 
-        GrantReward();
-        SpawnOpenEffects();
-    }
-
-    private void GrantReward()
-    {
-        var ctrl = player ? player.GetComponent<TPSController>() : null;
-        var hp = player ? player.GetComponent<Health>() : null;
         var rm = RogueliteManager.Instance;
-
-        switch (rewardType)
+        if (rewardType == ChestRewardType.Coins)
         {
-            case ChestRewardType.Coins:
-                int total = coinAmount + (rm ? (rm.currentStage - 1) * 15 : 0);
-                CoinPickup.SpawnBurst(transform.position + Vector3.up * 0.4f, 5, 10, total);
-                rewardText = $"+{total} GOLD COINS!";
-                rewardColor = new Color(1f, 0.85f, 0.15f, 1f);
-                break;
-
-            case ChestRewardType.Shotgun:
-                if (ctrl) ctrl.UnlockAndEquipShotgun(shotgunPrefab, 18);
-                rewardText = "12G BEAST SHOTGUN!";
-                rewardColor = new Color(1f, 0.55f, 0.15f, 1f);
-                break;
-
-            case ChestRewardType.Rifle:
-                if (ctrl) ctrl.UnlockAndEquipRifle(riflePrefab, 90);
-                rewardText = "5.56 FURY RIFLE!";
-                rewardColor = new Color(0.35f, 0.85f, 1f, 1f);
-                break;
-
-            case ChestRewardType.Ammo:
-                if (ctrl) { ctrl.reserveAmmo += 45; ctrl.shotgunReserve += 12; ctrl.rifleReserve += 60; }
-                rewardText = "+MAX AMMO PACK!";
-                rewardColor = new Color(0.9f, 0.9f, 0.95f, 1f);
-                break;
-
-            case ChestRewardType.Medkit:
-                if (hp) hp.currentHealth = Mathf.Min(hp.maxHealth, hp.currentHealth + hp.maxHealth * 0.5f);
-                rewardText = "+50% HEALTH RESTORED!";
-                rewardColor = new Color(0.25f, 0.95f, 0.45f, 1f);
-                break;
-
-            case ChestRewardType.Power:
-                RunPowerType p = (RunPowerType)Random.Range(0, 4);
-                if (rm) rm.GrantPower(p);
-                rewardText = $"POWER: {p.ToString().ToUpper()}!";
-                rewardColor = new Color(0.85f, 0.4f, 1f, 1f);
-                break;
-
-            case ChestRewardType.Ability:
-                ActiveAbilityType ab = (ActiveAbilityType)Random.Range(1, 4);
-                if (rm) rm.GrantAbility(ab);
-                rewardText = $"[Q] ABILITY: {ab.ToString().ToUpper()}!";
-                rewardColor = new Color(0.2f, 0.85f, 1f, 1f);
-                break;
+            int total = coinAmount + (rm ? (rm.currentStage - 1) * 15 : 0);
+            CoinPickup.SpawnBurst(transform.position + Vector3.up * 0.4f, 5, 10, total);
+            rewardText = $"+{total} GOLD COINS!";
+            rewardColor = new Color(1f, 0.85f, 0.15f, 1f);
         }
-    }
+        else
+        {
+            int totalExp = expAmount + (rm ? (rm.currentStage - 1) * 25 : 0);
+            ExpOrb.SpawnBurst(transform.position + Vector3.up * 0.4f, 12, totalExp);
+            rewardText = $"+{totalExp} EXP ORBS!";
+            rewardColor = new Color(0.2f, 0.96f, 0.8f, 1f);
+        }
 
-    private void SpawnOpenEffects()
-    {
         Vector3 origin = transform.position + Vector3.up * 0.7f;
         GameObject lightObj = new GameObject("ChestGlow");
         lightObj.transform.position = origin + Vector3.up * 0.3f;
