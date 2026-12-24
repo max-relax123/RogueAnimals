@@ -2,94 +2,124 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public enum RunPowerType { Vampirism, ExplosiveRounds, ChainLightning, DoubleCoins }
-public enum ActiveAbilityType { None, Dash, Shockwave, Overdrive }
+public enum ActiveAbilityType
+{
+    None = 0,
+    Dash = 1,
+    Shockwave = 2,
+    Overdrive = 3
+}
+
+public enum CosmeticType
+{
+    None = 0,
+    SantaHat = 1,
+    IceCrown = 2,
+    RedScarf = 3,
+    CoolShades = 4
+}
+
+public enum RunPowerType
+{
+    None = 0,
+    FrostPiercing = 1,
+    DoubleSnowball = 2,
+    IceShield = 3,
+    VampiricSnow = 4,
+    Vampirism = 5
+}
 
 public enum LevelPerkType
 {
-    MaxHealth,
-    MaxSnowballs,
-    AllDamage,
-    ReloadSpeed,
-    MoveSpeed,
-    CritChance,
-    Vampirism,
-    CoinMagnetGreed,
-    AbilityCooldown,
-    SwordDamage
+    MaxHealth = 0,
+    MaxSnowballs = 1,
+    AllDamage = 2,
+    ReloadSpeed = 3,
+    MoveSpeed = 4,
+    CritChance = 5,
+    Vampirism = 6,
+    CoinMagnetGreed = 7,
+    AbilityCooldown = 8,
+    SwordDamage = 9
 }
-
-public enum CosmeticType { None = 0, SantaHat = 1, IceCrown = 2, RedScarf = 3, CoolShades = 4 }
 
 public class RogueliteManager : MonoBehaviour
 {
     public static RogueliteManager Instance { get; private set; }
 
+    [Header("Scene Flow")]
     public bool isHubScene = true;
     public string hubSceneName = "HubScene";
-    public string runSceneName = "RunScene";
-
-    public int totalCoins;
-    public int runCoins;
+    public string runSceneName = "Room1";
     public int currentStage = 1;
 
+    [Header("Currency & Progression")]
+    public int totalCoins = 0;
+    public int runCoins = 0;
     public int playerLevel = 1;
     public int currentExp = 0;
     public int expToNextLevel = 100;
     public int pendingLevelUpChoices = 0;
     public LevelPerkType[] currentPerkChoices = new LevelPerkType[3];
 
-    // Permanent Hub Upgrades & Purchases
-    public int hpUpgradeLevel;
-    public int damageUpgradeLevel;
-    public int speedUpgradeLevel;
-    public int reloadUpgradeLevel;
-    public int capacityUpgradeLevel;
-    public bool snowSwordPurchased;
+    [Header("Permanent Hub Upgrades")]
+    public bool snowSwordPurchased = false;
+    public int hpUpgradeLevel = 0;
+    public int damageUpgradeLevel = 0;
+    public int speedUpgradeLevel = 0;
+    public int reloadUpgradeLevel = 0;
 
-    // Discovered vs Permanently Unlocked Abilities
-    public bool dashDiscovered, dashUnlocked;
-    public bool shockwaveDiscovered, shockwaveUnlocked;
-    public bool overdriveDiscovered, overdriveUnlocked;
-
-    // Cosmetics
-    public bool santaHatOwned, iceCrownOwned, redScarfOwned, coolShadesOwned;
-    public CosmeticType equippedCosmetic = CosmeticType.None;
-
-    // In-Run Perk Stacks
-    public int runHpStacks, runSnowballStacks, runDamageStacks, runReloadStacks, runSpeedStacks;
-    public int runCritStacks, runGreedStacks, runCooldownStacks, runSwordStacks;
-
-    public float savedCurrentHealth = -1f;
-    public int savedSnowballAmmo = 5;
-
-    public List<RunPowerType> activePowers = new List<RunPowerType>();
+    [Header("Abilities & Run Powers")]
     public ActiveAbilityType equippedAbility = ActiveAbilityType.None;
-    public float baseAbilityCooldown = 6f;
-    public float abilityTimer;
+    public float abilityTimer = 0f;
+    public bool dashDiscovered = false;
+    public bool dashUnlocked = false;
+    public bool shockwaveDiscovered = false;
+    public bool shockwaveUnlocked = false;
+    public bool overdriveDiscovered = false;
+    public bool overdriveUnlocked = false;
+    public List<RunPowerType> activePowers = new List<RunPowerType>();
 
-    public float HealthMultiplier => 1f + hpUpgradeLevel * 0.2f + runHpStacks * 0.25f;
-    public float DamageMultiplier => 1f + damageUpgradeLevel * 0.15f + runDamageStacks * 0.20f;
-    public float SwordDamageMultiplier => DamageMultiplier * (1f + runSwordStacks * 0.35f);
-    public float SpeedMultiplier => 1f + speedUpgradeLevel * 0.08f + runSpeedStacks * 0.15f;
-    public float ReloadSpeedMultiplier => 1f + reloadUpgradeLevel * 0.16f + runReloadStacks * 0.25f;
-    public int BonusSnowballCapacity => capacityUpgradeLevel + runSnowballStacks * 2;
-    public float BonusCritChance => runCritStacks * 0.15f;
-    public float CoinGainMultiplier => (HasPower(RunPowerType.DoubleCoins) ? 2f : 1f) * (1f + runGreedStacks * 0.5f);
-    public float EffectiveAbilityCooldown => Mathf.Max(1.5f, baseAbilityCooldown * Mathf.Pow(0.75f, runCooldownStacks));
+    [Header("Cosmetics")]
+    public CosmeticType equippedCosmetic = CosmeticType.None;
+    public bool santaHatOwned = false;
+    public bool iceCrownOwned = false;
+    public bool redScarfOwned = false;
+    public bool coolShadesOwned = false;
+
+    [Header("In-Run Perks")]
+    public int perkMaxHealthStacks = 0;
+    public int perkMaxSnowballsStacks = 0;
+    public int perkAllDamageStacks = 0;
+    public int perkReloadSpeedStacks = 0;
+    public int perkMoveSpeedStacks = 0;
+    public int perkCritChanceStacks = 0;
+    public int perkVampirismStacks = 0;
+    public int perkGreedStacks = 0;
+    public int perkCooldownStacks = 0;
+    public int perkSwordDamageStacks = 0;
+
+    private float savedHealthRatio = 1f;
+
+    public float HealthMultiplier => (1f + hpUpgradeLevel * 0.20f) * (1f + perkMaxHealthStacks * 0.25f);
+    public float DamageMultiplier => (1f + damageUpgradeLevel * 0.15f) * (1f + perkAllDamageStacks * 0.20f);
+    public float SwordDamageMultiplier => DamageMultiplier * (1f + perkSwordDamageStacks * 0.35f);
+    public float MoveSpeedMultiplier => (1f + speedUpgradeLevel * 0.08f) * (1f + perkMoveSpeedStacks * 0.15f);
+    public float ReloadDurationMultiplier => 1f / ((1f + reloadUpgradeLevel * 0.16f) * (1f + perkReloadSpeedStacks * 0.25f));
+    public float BonusCritChance => perkCritChanceStacks * 0.15f;
+    public float VampirismRatio => perkVampirismStacks * 0.12f;
+    public float CoinMultiplier => 1f + perkGreedStacks * 0.50f;
+    public float EffectiveAbilityCooldown => 8.0f * Mathf.Pow(0.75f, perkCooldownStacks);
 
     void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (Instance && Instance != this)
         {
-            Instance.isHubScene = isHubScene;
-            Instance.ApplyRunStatsToPlayer();
             Destroy(gameObject);
             return;
         }
         Instance = this;
         DontDestroyOnLoad(gameObject);
-        LoadProgress();
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
@@ -99,106 +129,83 @@ public class RogueliteManager : MonoBehaviour
             SceneManager.sceneLoaded -= OnSceneLoaded;
     }
 
-    private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => ApplyRunStatsToPlayer();
-    void Start() => ApplyRunStatsToPlayer();
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        Time.timeScale = 1f;
+        isHubScene = scene.name == hubSceneName;
+        if (!isHubScene)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+        ApplyRunStatsToPlayer(isHubScene);
+    }
 
     void Update()
     {
-        if (abilityTimer > 0f) abilityTimer -= Time.deltaTime;
+        if (abilityTimer > 0f)
+            abilityTimer = Mathf.Max(0f, abilityTimer - Time.deltaTime);
     }
-
-    public void LoadProgress()
-    {
-        totalCoins = PlayerPrefs.GetInt("RL_Coins", 0);
-        hpUpgradeLevel = PlayerPrefs.GetInt("RL_HP", 0);
-        damageUpgradeLevel = PlayerPrefs.GetInt("RL_DMG", 0);
-        speedUpgradeLevel = PlayerPrefs.GetInt("RL_SPD", 0);
-        reloadUpgradeLevel = PlayerPrefs.GetInt("RL_RLD", 0);
-        capacityUpgradeLevel = PlayerPrefs.GetInt("RL_CAP", 0);
-        snowSwordPurchased = PlayerPrefs.GetInt("RL_Sword", 0) == 1;
-
-        dashDiscovered = PlayerPrefs.GetInt("RL_Disc_Dash", 0) == 1;
-        dashUnlocked = PlayerPrefs.GetInt("RL_Unl_Dash", 0) == 1;
-        shockwaveDiscovered = PlayerPrefs.GetInt("RL_Disc_Shock", 0) == 1;
-        shockwaveUnlocked = PlayerPrefs.GetInt("RL_Unl_Shock", 0) == 1;
-        overdriveDiscovered = PlayerPrefs.GetInt("RL_Disc_Over", 0) == 1;
-        overdriveUnlocked = PlayerPrefs.GetInt("RL_Unl_Over", 0) == 1;
-
-        santaHatOwned = PlayerPrefs.GetInt("RL_Cos_Santa", 0) == 1;
-        iceCrownOwned = PlayerPrefs.GetInt("RL_Cos_Crown", 0) == 1;
-        redScarfOwned = PlayerPrefs.GetInt("RL_Cos_Scarf", 0) == 1;
-        coolShadesOwned = PlayerPrefs.GetInt("RL_Cos_Shades", 0) == 1;
-        equippedCosmetic = (CosmeticType)PlayerPrefs.GetInt("RL_Cos_Eq", 0);
-
-        playerLevel = Mathf.Max(1, PlayerPrefs.GetInt("RL_LVL", 1));
-        currentExp = PlayerPrefs.GetInt("RL_EXP", 0);
-        expToNextLevel = 100 + (playerLevel - 1) * 45;
-    }
-    public void SaveProgress()
-    {
-        PlayerPrefs.SetInt("RL_Coins", totalCoins);
-        PlayerPrefs.SetInt("RL_HP", hpUpgradeLevel);
-        PlayerPrefs.SetInt("RL_DMG", damageUpgradeLevel);
-        PlayerPrefs.SetInt("RL_SPD", speedUpgradeLevel);
-        PlayerPrefs.SetInt("RL_RLD", reloadUpgradeLevel);
-        PlayerPrefs.SetInt("RL_CAP", capacityUpgradeLevel);
-        PlayerPrefs.SetInt("RL_Sword", snowSwordPurchased ? 1 : 0);
-
-        PlayerPrefs.SetInt("RL_Disc_Dash", dashDiscovered ? 1 : 0);
-        PlayerPrefs.SetInt("RL_Unl_Dash", dashUnlocked ? 1 : 0);
-        PlayerPrefs.SetInt("RL_Disc_Shock", shockwaveDiscovered ? 1 : 0);
-        PlayerPrefs.SetInt("RL_Unl_Shock", shockwaveUnlocked ? 1 : 0);
-        PlayerPrefs.SetInt("RL_Disc_Over", overdriveDiscovered ? 1 : 0);
-        PlayerPrefs.SetInt("RL_Unl_Over", overdriveUnlocked ? 1 : 0);
-
-        PlayerPrefs.SetInt("RL_Cos_Santa", santaHatOwned ? 1 : 0);
-        PlayerPrefs.SetInt("RL_Cos_Crown", iceCrownOwned ? 1 : 0);
-        PlayerPrefs.SetInt("RL_Cos_Scarf", redScarfOwned ? 1 : 0);
-        PlayerPrefs.SetInt("RL_Cos_Shades", coolShadesOwned ? 1 : 0);
-        PlayerPrefs.SetInt("RL_Cos_Eq", (int)equippedCosmetic);
-
-        PlayerPrefs.SetInt("RL_LVL", playerLevel);
-        PlayerPrefs.SetInt("RL_EXP", currentExp);
-        PlayerPrefs.Save();
-    }
+    public bool HasPower(RunPowerType power) => activePowers != null && activePowers.Contains(power);
 
     public void CapturePlayerState()
     {
-        var player = FindAnyObjectByType<TPSController>();
-        if (player) savedSnowballAmmo = player.currentAmmo;
+        var ctrl = FindAnyObjectByType<TPSController>();
+        if (!ctrl) return;
+        var hp = ctrl.GetComponent<Health>();
+        if (hp && hp.maxHealth > 0f)
+            savedHealthRatio = Mathf.Clamp01(hp.currentHealth / hp.maxHealth);
+    }
 
-        var hp = player ? player.GetComponent<Health>() : null;
-        if (hp && !hp.isDead) savedCurrentHealth = hp.currentHealth;
+    public void SaveProgress()
+    {
+        PlayerPrefs.SetInt("TotalCoins", totalCoins);
+        PlayerPrefs.SetInt("SnowSword", snowSwordPurchased ? 1 : 0);
+        PlayerPrefs.SetInt("HpLvl", hpUpgradeLevel);
+        PlayerPrefs.SetInt("DmgLvl", damageUpgradeLevel);
+        PlayerPrefs.SetInt("SpdLvl", speedUpgradeLevel);
+        PlayerPrefs.SetInt("RelLvl", reloadUpgradeLevel);
+        PlayerPrefs.Save();
+    }
 
-        SaveProgress();
+    public void AddCoins(int amount)
+    {
+        int finalAmount = Mathf.RoundToInt(amount * CoinMultiplier);
+        if (isHubScene) totalCoins += finalAmount;
+        else runCoins += finalAmount;
     }
 
     public void AddExp(int amount)
     {
+        if (isHubScene) return;
         currentExp += amount;
         while (currentExp >= expToNextLevel)
         {
             currentExp -= expToNextLevel;
             playerLevel++;
-            expToNextLevel = 100 + (playerLevel - 1) * 45;
+            expToNextLevel = Mathf.RoundToInt(expToNextLevel * 1.35f);
             pendingLevelUpChoices++;
-            if (pendingLevelUpChoices == 1)
-                RollLevelUpChoices();
+            RollLevelUpPerks();
         }
-        SaveProgress();
     }
 
-    public void RollLevelUpChoices()
+    private void RollLevelUpPerks()
     {
-        List<LevelPerkType> pool = new List<LevelPerkType>();
-        for (int i = 0; i < 10; i++)
+        List<LevelPerkType> pool = new List<LevelPerkType>
         {
-            LevelPerkType perk = (LevelPerkType)i;
-            if (perk == LevelPerkType.SwordDamage && !snowSwordPurchased) continue;
-            pool.Add(perk);
-        }
+            LevelPerkType.MaxHealth,
+            LevelPerkType.MaxSnowballs,
+            LevelPerkType.AllDamage,
+            LevelPerkType.ReloadSpeed,
+            LevelPerkType.MoveSpeed,
+            LevelPerkType.CritChance,
+            LevelPerkType.Vampirism,
+            LevelPerkType.CoinMagnetGreed,
+            LevelPerkType.AbilityCooldown
+        };
+        if (snowSwordPurchased) pool.Add(LevelPerkType.SwordDamage);
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i != 3; i++)
         {
             int idx = Random.Range(0, pool.Count);
             currentPerkChoices[i] = pool[idx];
@@ -206,200 +213,157 @@ public class RogueliteManager : MonoBehaviour
         }
     }
 
-    public void SelectLevelUpPerk(int slotIndex)
+    public void SelectLevelUpPerk(int index)
     {
-        if (pendingLevelUpChoices <= 0 || slotIndex < 0 || slotIndex >= 3) return;
-        LevelPerkType chosen = currentPerkChoices[slotIndex];
+        if (pendingLevelUpChoices <= 0 || index < 0 || index > 2) return;
+        LevelPerkType chosen = currentPerkChoices[index];
+        pendingLevelUpChoices--;
 
         switch (chosen)
         {
-            case LevelPerkType.MaxHealth: runHpStacks++; break;
-            case LevelPerkType.MaxSnowballs: runSnowballStacks++; break;
-            case LevelPerkType.AllDamage: runDamageStacks++; break;
-            case LevelPerkType.ReloadSpeed: runReloadStacks++; break;
-            case LevelPerkType.MoveSpeed: runSpeedStacks++; break;
-            case LevelPerkType.CritChance: runCritStacks++; break;
-            case LevelPerkType.Vampirism: GrantPower(RunPowerType.Vampirism); break;
-            case LevelPerkType.CoinMagnetGreed: runGreedStacks++; break;
-            case LevelPerkType.AbilityCooldown: runCooldownStacks++; break;
-            case LevelPerkType.SwordDamage: runSwordStacks++; break;
+            case LevelPerkType.MaxHealth: perkMaxHealthStacks++; break;
+            case LevelPerkType.MaxSnowballs: perkMaxSnowballsStacks++; break;
+            case LevelPerkType.AllDamage: perkAllDamageStacks++; break;
+            case LevelPerkType.ReloadSpeed: perkReloadSpeedStacks++; break;
+            case LevelPerkType.MoveSpeed: perkMoveSpeedStacks++; break;
+            case LevelPerkType.CritChance: perkCritChanceStacks++; break;
+            case LevelPerkType.Vampirism: perkVampirismStacks++; break;
+            case LevelPerkType.CoinMagnetGreed: perkGreedStacks++; break;
+            case LevelPerkType.AbilityCooldown: perkCooldownStacks++; break;
+            case LevelPerkType.SwordDamage: perkSwordDamageStacks++; break;
         }
 
-        pendingLevelUpChoices--;
-        if (pendingLevelUpChoices > 0)
-            RollLevelUpChoices();
-
-        ApplyRunStatsToPlayer(chosen == LevelPerkType.MaxHealth || chosen == LevelPerkType.MaxSnowballs);
-        SaveProgress();
+        if (chosen == LevelPerkType.MaxHealth) savedHealthRatio = 1f;
+        ApplyRunStatsToPlayer(chosen == LevelPerkType.MaxHealth);
+        if (pendingLevelUpChoices > 0) RollLevelUpPerks();
     }
 
-    public int GetUpgradeCost(int level) => 50 + level * 35;
+    public int GetUpgradeCost(int level) => 60 + level * 45;
 
-    public bool BuyUpgrade(int type)
+    public void BuySnowSword(int cost)
     {
-        int level = type == 0 ? hpUpgradeLevel : (type == 1 ? damageUpgradeLevel : (type == 2 ? speedUpgradeLevel : (type == 3 ? reloadUpgradeLevel : capacityUpgradeLevel)));
-        int cost = GetUpgradeCost(level);
-        if (totalCoins < cost) return false;
-
-        totalCoins -= cost;
-        if (type == 0) hpUpgradeLevel++;
-        else if (type == 1) damageUpgradeLevel++;
-        else if (type == 2) speedUpgradeLevel++;
-        else if (type == 3) reloadUpgradeLevel++;
-        else capacityUpgradeLevel++;
-
-        SaveProgress();
-        ApplyRunStatsToPlayer(true);
-        return true;
-    }
-
-    public bool BuySnowSword(int cost = 200)
-    {
-        if (snowSwordPurchased || totalCoins < cost) return false;
+        if (snowSwordPurchased || totalCoins < cost) return;
         totalCoins -= cost;
         snowSwordPurchased = true;
         SaveProgress();
         ApplyRunStatsToPlayer();
-        return true;
     }
 
-    public bool BuyOrEquipAbility(ActiveAbilityType ability, int cost = 150)
+    public void BuyUpgrade(int id)
     {
-        if (ability == ActiveAbilityType.Dash)
-        {
-            if (!dashDiscovered) return false;
-            if (!dashUnlocked) { if (totalCoins < cost) return false; totalCoins -= cost; dashUnlocked = true; }
-        }
-        else if (ability == ActiveAbilityType.Shockwave)
-        {
-            if (!shockwaveDiscovered) return false;
-            if (!shockwaveUnlocked) { if (totalCoins < cost) return false; totalCoins -= cost; shockwaveUnlocked = true; }
-        }
-        else if (ability == ActiveAbilityType.Overdrive)
-        {
-            if (!overdriveDiscovered) return false;
-            if (!overdriveUnlocked) { if (totalCoins < cost) return false; totalCoins -= cost; overdriveUnlocked = true; }
-        }
+        int level = id == 0 ? hpUpgradeLevel : (id == 1 ? damageUpgradeLevel : (id == 2 ? speedUpgradeLevel : reloadUpgradeLevel));
+        int cost = GetUpgradeCost(level);
+        if (totalCoins < cost) return;
+        totalCoins -= cost;
 
-        equippedAbility = ability;
-        abilityTimer = 0f;
+        if (id == 0) hpUpgradeLevel++;
+        else if (id == 1) damageUpgradeLevel++;
+        else if (id == 2) speedUpgradeLevel++;
+        else if (id == 3) reloadUpgradeLevel++;
+
         SaveProgress();
-        return true;
+        ApplyRunStatsToPlayer(true);
     }
 
-    public bool BuyOrEquipCosmetic(CosmeticType cos, int cost)
+    public void DiscoverAbility(ActiveAbilityType ability)
     {
-        if (cos == CosmeticType.SantaHat && !santaHatOwned) { if (totalCoins < cost) return false; totalCoins -= cost; santaHatOwned = true; }
-        else if (cos == CosmeticType.IceCrown && !iceCrownOwned) { if (totalCoins < cost) return false; totalCoins -= cost; iceCrownOwned = true; }
-        else if (cos == CosmeticType.RedScarf && !redScarfOwned) { if (totalCoins < cost) return false; totalCoins -= cost; redScarfOwned = true; }
-        else if (cos == CosmeticType.CoolShades && !coolShadesOwned) { if (totalCoins < cost) return false; totalCoins -= cost; coolShadesOwned = true; }
-
-        equippedCosmetic = (equippedCosmetic == cos) ? CosmeticType.None : cos;
-        SaveProgress();
-        ApplyRunStatsToPlayer();
-        return true;
-    }
-
-    public void AddCoins(int amount)
-    {
-        int finalAmount = Mathf.RoundToInt(amount * CoinGainMultiplier);
-        if (isHubScene) { totalCoins += finalAmount; SaveProgress(); }
-        else runCoins += finalAmount;
-    }
-
-    public bool HasPower(RunPowerType power) => activePowers.Contains(power);
-    public void GrantPower(RunPowerType power) { if (!activePowers.Contains(power)) activePowers.Add(power); }
-
-    public void GrantAbility(ActiveAbilityType ability)
-    {
-        equippedAbility = ability;
-        abilityTimer = 0f;
         if (ability == ActiveAbilityType.Dash) dashDiscovered = true;
         else if (ability == ActiveAbilityType.Shockwave) shockwaveDiscovered = true;
         else if (ability == ActiveAbilityType.Overdrive) overdriveDiscovered = true;
-        SaveProgress();
+
+        if (equippedAbility == ActiveAbilityType.None)
+            equippedAbility = ability;
     }
 
-    private void ResetRunPerks()
+    public void BuyOrEquipAbility(ActiveAbilityType ability, int cost)
     {
-        runHpStacks = runSnowballStacks = runDamageStacks = runReloadStacks = runSpeedStacks = 0;
-        runCritStacks = runGreedStacks = runCooldownStacks = runSwordStacks = 0;
-        activePowers.Clear();
-        pendingLevelUpChoices = 0;
+        if (ability == ActiveAbilityType.Dash && dashDiscovered)
+        {
+            if (!dashUnlocked) { if (totalCoins < cost) return; totalCoins -= cost; dashUnlocked = true; }
+            equippedAbility = equippedAbility == ability ? ActiveAbilityType.None : ability;
+        }
+        else if (ability == ActiveAbilityType.Shockwave && shockwaveDiscovered)
+        {
+            if (!shockwaveUnlocked) { if (totalCoins < cost) return; totalCoins -= cost; shockwaveUnlocked = true; }
+            equippedAbility = equippedAbility == ability ? ActiveAbilityType.None : ability;
+        }
+        else if (ability == ActiveAbilityType.Overdrive && overdriveDiscovered)
+        {
+            if (!overdriveUnlocked) { if (totalCoins < cost) return; totalCoins -= cost; overdriveUnlocked = true; }
+            equippedAbility = equippedAbility == ability ? ActiveAbilityType.None : ability;
+        }
+    }
+
+    public void BuyOrEquipCosmetic(CosmeticType cos, int cost)
+    {
+        if (cos == CosmeticType.SantaHat) { if (!santaHatOwned) { if (totalCoins < cost) return; totalCoins -= cost; santaHatOwned = true; } }
+        else if (cos == CosmeticType.IceCrown) { if (!iceCrownOwned) { if (totalCoins < cost) return; totalCoins -= cost; iceCrownOwned = true; } }
+        else if (cos == CosmeticType.RedScarf) { if (!redScarfOwned) { if (totalCoins < cost) return; totalCoins -= cost; redScarfOwned = true; } }
+        else if (cos == CosmeticType.CoolShades) { if (!coolShadesOwned) { if (totalCoins < cost) return; totalCoins -= cost; coolShadesOwned = true; } }
+
+        equippedCosmetic = equippedCosmetic == cos ? CosmeticType.None : cos;
+        ApplyRunStatsToPlayer();
     }
 
     public void StartNewRun()
     {
+        isHubScene = false;
         runCoins = 0;
         currentStage = 1;
-        ResetRunPerks();
-        abilityTimer = 0f;
-        savedCurrentHealth = -1f;
-        savedSnowballAmmo = 5 + BonusSnowballCapacity;
-        isHubScene = false;
+        playerLevel = 1;
+        currentExp = 0;
+        expToNextLevel = 100;
+        pendingLevelUpChoices = 0;
+        savedHealthRatio = 1f;
+        activePowers.Clear();
+        perkMaxHealthStacks = perkMaxSnowballsStacks = perkAllDamageStacks = perkReloadSpeedStacks = 0;
+        perkMoveSpeedStacks = perkCritChanceStacks = perkVampirismStacks = perkGreedStacks = 0;
+        perkCooldownStacks = perkSwordDamageStacks = 0;
+
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
         SceneManager.LoadScene(runSceneName);
     }
 
-    public void AdvanceStage()
+    public void ReturnToHub(bool victory)
     {
-        CapturePlayerState();
-        currentStage++;
-        SceneManager.LoadScene(runSceneName);
-    }
-
-    public void ReturnToHub(bool survived)
-    {
-        totalCoins += survived ? runCoins : Mathf.FloorToInt(runCoins * 0.5f);
+        totalCoins += victory ? runCoins : Mathf.RoundToInt(runCoins * 0.5f);
         runCoins = 0;
-        ResetRunPerks();
-
-        // Losing strips unpurchased run abilities (they stay Discovered so you can buy them in the Hub Shop)
-        if (!survived)
-        {
-            if (equippedAbility == ActiveAbilityType.Dash && !dashUnlocked) equippedAbility = ActiveAbilityType.None;
-            if (equippedAbility == ActiveAbilityType.Shockwave && !shockwaveUnlocked) equippedAbility = ActiveAbilityType.None;
-            if (equippedAbility == ActiveAbilityType.Overdrive && !overdriveUnlocked) equippedAbility = ActiveAbilityType.None;
-        }
-
-        savedCurrentHealth = -1f;
-        savedSnowballAmmo = 5 + BonusSnowballCapacity;
-        SaveProgress();
+        pendingLevelUpChoices = 0;
+        savedHealthRatio = 1f;
+        activePowers.Clear();
         isHubScene = true;
+        SaveProgress();
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
         SceneManager.LoadScene(hubSceneName);
     }
 
-    public void ApplyRunStatsToPlayer(bool refill = false)
+    public void ApplyRunStatsToPlayer(bool fullHeal = false)
     {
-        var player = FindAnyObjectByType<TPSController>();
-        if (!player) return;
+        var ctrl = FindAnyObjectByType<TPSController>();
+        if (!ctrl) return;
 
-        player.moveSpeed = 6.5f * SpeedMultiplier;
-        player.sprintSpeed = 11.5f * SpeedMultiplier;
-        player.reloadDuration = Mathf.Max(0.35f, 1.35f / ReloadSpeedMultiplier);
-        player.magazineSize = 5 + BonusSnowballCapacity;
-        player.critChance = Mathf.Clamp01(0.25f + BonusCritChance);
-        player.currentAmmo = (isHubScene || refill) ? player.magazineSize : Mathf.Clamp(savedSnowballAmmo, 0, player.magazineSize);
+        ctrl.hasSnowSword = snowSwordPurchased;
+        ctrl.SetSwordDrawn(snowSwordPurchased);
+        ctrl.magazineSize = 5 + perkMaxSnowballsStacks * 2;
+        ctrl.currentAmmo = ctrl.magazineSize;
+        ctrl.moveSpeed = 6.5f * MoveSpeedMultiplier;
+        ctrl.sprintSpeed = 11.5f * MoveSpeedMultiplier;
+        ctrl.reloadDuration = Mathf.Max(0.35f, 1.35f * ReloadDurationMultiplier);
+        ctrl.critChance = Mathf.Clamp01(0.25f + BonusCritChance);
+        ctrl.ApplyCosmetic(HubShopStation.CosmeticsBlocked ? CosmeticType.None : equippedCosmetic);
 
-        if (snowSwordPurchased)
-        {
-            if (!player.hasSnowSword) player.UnlockAndDrawSnowSword();
-        }
-        else
-        {
-            player.hasSnowSword = false;
-            player.SetSwordDrawn(false);
-        }
-
-        player.ApplyCosmetic(equippedCosmetic);
-
-        var hp = player.GetComponent<Health>();
+        var hp = ctrl.GetComponent<Health>();
         if (hp)
         {
             hp.maxHealth = 100f * HealthMultiplier;
-            if (isHubScene || refill || savedCurrentHealth < 0f)
+            if (fullHeal)
                 hp.currentHealth = hp.maxHealth;
             else
-                hp.currentHealth = Mathf.Clamp(savedCurrentHealth, 1f, hp.maxHealth);
+                hp.currentHealth = Mathf.Clamp(hp.maxHealth * savedHealthRatio, 1f, hp.maxHealth);
         }
     }
 }

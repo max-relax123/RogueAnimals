@@ -247,6 +247,75 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!1001 &342999873
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -6689036041284674117, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_Name
+      value: penguin
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.007
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.007
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.007
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 25.28
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.4385
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -55.7524
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: -5645937942226959685, guid: 3ddbf6ac30ab4164a82324d90944c00a, type: 3}
 --- !u!1 &421333582
 GameObject:
   m_ObjectHideFlags: 0
@@ -353,8 +422,8 @@ Transform:
   m_GameObject: {fileID: 421333582}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.2365, y: 0.4737, z: -36.5209}
-  m_LocalScale: {x: 63.745174, y: 1.9475, z: 47.986557}
+  m_LocalPosition: {x: 17.7117, y: 0.4737, z: -44.4926}
+  m_LocalScale: {x: 27.850266, y: 1.9475, z: 32.04542}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -369,7 +438,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 392388082962476467, guid: 588b1065fcd65754f86dcf1daceb9418, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 8.83881
+      value: 16.19
       objectReference: {fileID: 0}
     - target: {fileID: 392388082962476467, guid: 588b1065fcd65754f86dcf1daceb9418, type: 3}
       propertyPath: m_LocalPosition.y
@@ -377,7 +446,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 392388082962476467, guid: 588b1065fcd65754f86dcf1daceb9418, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -21.9
+      value: -29.767
       objectReference: {fileID: 0}
     - target: {fileID: 392388082962476467, guid: 588b1065fcd65754f86dcf1daceb9418, type: 3}
       propertyPath: m_LocalRotation.w
@@ -517,8 +586,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: db396ef7d80212a4f8015762931cc4e8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HubShopStation
-  interactRange: 3
+  interactRange: 1
   promptText: '[E] OPEN SHOP & WARDROBE'
+  disableAllCosmetics: 1
+  disablePowers: 1
 --- !u!1 &1128945741
 GameObject:
   m_ObjectHideFlags: 0
@@ -678,46 +749,43 @@ MonoBehaviour:
   isHubScene: 1
   hubSceneName: HubScene
   runSceneName: RunScene
+  currentStage: 1
   totalCoins: 0
   runCoins: 0
-  currentStage: 1
   playerLevel: 1
   currentExp: 0
   expToNextLevel: 100
   pendingLevelUpChoices: 0
   currentPerkChoices: 000000000000000000000000
+  snowSwordPurchased: 0
   hpUpgradeLevel: 0
   damageUpgradeLevel: 0
   speedUpgradeLevel: 0
   reloadUpgradeLevel: 0
-  capacityUpgradeLevel: 0
-  snowSwordPurchased: 0
+  equippedAbility: 0
+  abilityTimer: 0
   dashDiscovered: 0
   dashUnlocked: 0
   shockwaveDiscovered: 0
   shockwaveUnlocked: 0
   overdriveDiscovered: 0
   overdriveUnlocked: 0
+  activePowers: 
+  equippedCosmetic: 0
   santaHatOwned: 0
   iceCrownOwned: 0
   redScarfOwned: 0
   coolShadesOwned: 0
-  equippedCosmetic: 0
-  runHpStacks: 0
-  runSnowballStacks: 0
-  runDamageStacks: 0
-  runReloadStacks: 0
-  runSpeedStacks: 0
-  runCritStacks: 0
-  runGreedStacks: 0
-  runCooldownStacks: 0
-  runSwordStacks: 0
-  savedCurrentHealth: -1
-  savedSnowballAmmo: 5
-  activePowers: 
-  equippedAbility: 0
-  baseAbilityCooldown: 6
-  abilityTimer: 0
+  perkMaxHealthStacks: 0
+  perkMaxSnowballsStacks: 0
+  perkAllDamageStacks: 0
+  perkReloadSpeedStacks: 0
+  perkMoveSpeedStacks: 0
+  perkCritChanceStacks: 0
+  perkVampirismStacks: 0
+  perkGreedStacks: 0
+  perkCooldownStacks: 0
+  perkSwordDamageStacks: 0
 --- !u!4 &1304879008
 Transform:
   m_ObjectHideFlags: 0
@@ -1205,3 +1273,4 @@ SceneRoots:
   - {fileID: 866728329}
   - {fileID: 637133833}
   - {fileID: 1304879008}
+  - {fileID: 342999873}

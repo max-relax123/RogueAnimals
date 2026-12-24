@@ -12,9 +12,10 @@ public class TPSCamera : MonoBehaviour
     private Texture2D dotTex, vignetteTex;
     private TPSController playerController;
     private Health playerHealth;
-    private GUIStyle titleStyle, bigNumStyle, smallStyle, badgeStyle, centerStyle, goldStyle, cardDescStyle;
+    private GUIStyle titleStyle, bigNumStyle, smallStyle, badgeStyle, centerStyle, goldStyle, cardDescStyle, storyStyle;
     private bool hubMenuOpen;
     private int shopTab = 0;
+    private int storyPage = 0;
 
     public bool IsHubShopOpen => hubMenuOpen;
 
@@ -25,7 +26,7 @@ public class TPSCamera : MonoBehaviour
             var rm = RogueliteManager.Instance;
             bool draft = rm && rm.pendingLevelUpChoices > 0;
             bool dead = playerHealth && playerHealth.isDead;
-            return hubMenuOpen || draft || dead || Cursor.lockState != CursorLockMode.Locked;
+            return hubMenuOpen || draft || dead;
         }
     }
 
@@ -42,6 +43,8 @@ public class TPSCamera : MonoBehaviour
     void Start()
     {
         currentDistance = distance;
+        hubMenuOpen = false;
+        Time.timeScale = 1f;
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
@@ -84,7 +87,6 @@ public class TPSCamera : MonoBehaviour
         suppressionAlpha = Mathf.Clamp01(suppressionAlpha + 0.35f + closeness * 0.45f);
         nearMissFlinch = Mathf.Clamp01(nearMissFlinch + 0.4f + closeness * 0.6f);
     }
-
     void Update()
     {
         if (hitMarkerTimer > 0f) hitMarkerTimer -= Time.deltaTime;
@@ -112,15 +114,16 @@ public class TPSCamera : MonoBehaviour
         else if (Time.timeScale == 0f)
         {
             Time.timeScale = 1f;
-            if (!hubMenuOpen && (!playerHealth || !playerHealth.isDead))
-            {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
-            }
         }
 
         if (hubMenuOpen && Keyboard.current != null && Keyboard.current.bKey.wasPressedThisFrame)
             ToggleHubShop();
+
+        if (!IsAnyMenuOpen && (!playerController || !playerController.debugPreviewMode) && Cursor.lockState != CursorLockMode.Locked)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
 
         if (playerHealth)
         {
@@ -133,7 +136,26 @@ public class TPSCamera : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!target || Mouse.current == null || IsAnyMenuOpen) return;
+        if (!target || Mouse.current == null) return;
+
+        if (playerController && playerController.debugPreviewMode)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            if (Mouse.current.rightButton.isPressed)
+            {
+                Vector2 d = Mouse.current.delta.ReadValue();
+                yaw += d.x * mouseSensitivity;
+                pitch = Mathf.Clamp(pitch - d.y * mouseSensitivity, -25f, 55f);
+            }
+            Quaternion debugRot = Quaternion.Euler(pitch, yaw, 0f);
+            Vector3 debugPivot = target.position + Vector3.up * 0.95f;
+            transform.position = debugPivot - (debugRot * Vector3.forward) * 2.1f;
+            transform.rotation = debugRot;
+            return;
+        }
+
+        if (IsAnyMenuOpen) return;
 
         Vector2 delta = Mouse.current.delta.ReadValue();
         yaw += delta.x * mouseSensitivity;
@@ -161,6 +183,7 @@ public class TPSCamera : MonoBehaviour
         centerStyle = new GUIStyle(GUI.skin.label) { fontSize = 36, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.95f, 0.2f, 0.2f, 1f) } };
         goldStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f, 0.86f, 0.2f, 1f) } };
         cardDescStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.85f, 0.92f, 0.98f, 1f) } };
+        storyStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true, alignment = TextAnchor.UpperLeft, normal = { textColor = new Color(0.88f, 0.94f, 1f, 0.96f) } };
     }
     void OnGUI()
     {
@@ -281,7 +304,6 @@ public class TPSCamera : MonoBehaviour
             }
         }
     }
-
     private void DrawRogueliteHUD(float screenW)
     {
         var rm = RogueliteManager.Instance;
@@ -293,12 +315,8 @@ public class TPSCamera : MonoBehaviour
         bool isHub = rm && rm.isHubScene;
 
         DrawBox(new Rect(24f, 20f, 295f, 114f), new Color(0.06f, 0.08f, 0.1f, 0.82f));
-
         DrawBox(new Rect(36f, 29f, 16f, 16f), new Color(1f, 0.82f, 0.15f, 1f));
-        if (isHub)
-            GUI.Label(new Rect(58f, 26f, 250f, 24f), $"COINS: {totalCoins}", goldStyle);
-        else
-            GUI.Label(new Rect(58f, 26f, 250f, 24f), $"COINS: {runCoins}  (BANK: {totalCoins})", goldStyle);
+        GUI.Label(new Rect(58f, 26f, 250f, 24f), isHub ? $"COINS: {totalCoins}" : $"COINS: {runCoins}  (BANK: {totalCoins})", goldStyle);
 
         GUIStyle expStyle = new GUIStyle(titleStyle) { fontSize = 12, normal = { textColor = new Color(0.25f, 0.96f, 0.8f, 1f) } };
         GUI.Label(new Rect(36f, 52f, 110f, 20f), $"LEVEL {lvl}", expStyle);
@@ -306,23 +324,14 @@ public class TPSCamera : MonoBehaviour
 
         Rect xpBg = new Rect(36f, 74f, 270f, 12f);
         DrawBox(xpBg, new Color(0.14f, 0.18f, 0.22f, 0.95f));
-        float xpPct = Mathf.Clamp01((float)curExp / nextExp);
-        DrawBox(new Rect(xpBg.x, xpBg.y, xpBg.width * xpPct, xpBg.height), new Color(0.18f, 0.92f, 0.72f, 1f));
-
-        if (isHub)
-            GUI.Label(new Rect(36f, 91f, 270f, 20f), "HUB: Walk to Shop [E] | Walk to Gate", smallStyle);
-        else
-            GUI.Label(new Rect(36f, 91f, 270f, 20f), $"ROOM {(rm ? rm.currentStage : 1)} — Clear All Hostiles", smallStyle);
+        DrawBox(new Rect(xpBg.x, xpBg.y, xpBg.width * Mathf.Clamp01((float)curExp / nextExp), xpBg.height), new Color(0.18f, 0.92f, 0.72f, 1f));
+        GUI.Label(new Rect(36f, 91f, 270f, 20f), isHub ? "HUB: Walk to Shop Stand & Press [E]" : $"ROOM {(rm ? rm.currentStage : 1)} — Clear All Hostiles", smallStyle);
 
         EnemyAI[] enemies = FindObjectsByType<EnemyAI>(FindObjectsSortMode.None);
         if (enemies.Length > 0)
         {
             int alive = 0;
-            foreach (EnemyAI e in enemies)
-            {
-                var hp = e.GetComponent<Health>();
-                if (!hp || !hp.isDead) alive++;
-            }
+            foreach (EnemyAI e in enemies) { var hp = e.GetComponent<Health>(); if (!hp || !hp.isDead) alive++; }
             float panelW = 175f, x = screenW - panelW - 24f, y = 20f;
             DrawBox(new Rect(x, y, panelW, 32f), new Color(0.06f, 0.08f, 0.1f, 0.72f));
             GUI.Label(new Rect(x, y, panelW, 32f), $"HOSTILES: {alive}", badgeStyle);
@@ -336,24 +345,18 @@ public class TPSCamera : MonoBehaviour
         GUI.Label(new Rect(0f, h * 0.22f, w, 40f), $"LEVEL {rm.playerLevel}! CHOOSE AN UPGRADE ({rm.pendingLevelUpChoices} LEFT)", header);
 
         float cardW = 220f, cardH = 240f, gap = 24f;
-        float startX = (w - (cardW * 3 + gap * 2)) * 0.5f;
-        float startY = h * 0.34f;
+        float startX = (w - (cardW * 3 + gap * 2)) * 0.5f, startY = h * 0.34f;
 
         for (int i = 0; i != 3; i++)
         {
-            LevelPerkType perk = rm.currentPerkChoices[i];
-            GetPerkInfo(perk, out string perkName, out string perkDesc, out Color accent);
-
+            GetPerkInfo(rm.currentPerkChoices[i], out string perkName, out string perkDesc, out Color accent);
             float cx = startX + i * (cardW + gap);
             DrawBox(new Rect(cx, startY, cardW, cardH), new Color(0.08f, 0.11f, 0.15f, 0.96f));
             DrawBox(new Rect(cx, startY, cardW, 8f), accent);
-
             GUIStyle cardTitle = new GUIStyle(badgeStyle) { fontSize = 15, normal = { textColor = accent } };
             GUI.Label(new Rect(cx + 10f, startY + 24f, cardW - 20f, 32f), perkName, cardTitle);
             GUI.Label(new Rect(cx + 14f, startY + 68f, cardW - 28f, 95f), perkDesc, cardDescStyle);
-
-            if (GUI.Button(new Rect(cx + 25f, startY + cardH - 52f, cardW - 50f, 38f), $"SELECT [{i + 1}]"))
-                rm.SelectLevelUpPerk(i);
+            if (GUI.Button(new Rect(cx + 25f, startY + cardH - 52f, cardW - 50f, 38f), $"SELECT [{i + 1}]")) rm.SelectLevelUpPerk(i);
         }
     }
 
@@ -373,47 +376,82 @@ public class TPSCamera : MonoBehaviour
             default: title = "GLACIAL EDGE"; desc = "+35% Snow Sword slash damage."; col = new Color(0.25f, 0.98f, 0.95f, 1f); break;
         }
     }
+
     private void DrawHubUpgradeShop(float w, float h, RogueliteManager rm)
     {
-        float boxW = 460f, boxH = 385f, x = (w - boxW) * 0.5f, y = (h - boxH) * 0.5f;
-        DrawBox(new Rect(x, y, boxW, boxH), new Color(0.07f, 0.09f, 0.12f, 0.95f));
-        GUI.Label(new Rect(x, y + 12f, boxW, 26f), $"HUB SHOP & WARDROBE  |  COINS: {rm.totalCoins}", badgeStyle);
-        float tabW = (boxW - 70f) / 3f;
-        if (GUI.Button(new Rect(x + 30f, y + 44f, tabW, 30f), shopTab == 0 ? "[ ARMORY ]" : "Armory")) shopTab = 0;
-        if (GUI.Button(new Rect(x + 35f + tabW, y + 44f, tabW, 30f), shopTab == 1 ? "[ ABILITIES ]" : "Abilities")) shopTab = 1;
-        if (GUI.Button(new Rect(x + 40f + tabW * 2f, y + 44f, tabW, 30f), shopTab == 2 ? "[ COSMETICS ]" : "Cosmetics")) shopTab = 2;
+        float boxW = 840f, boxH = 420f, x = (w - boxW) * 0.5f, y = (h - boxH) * 0.5f;
+        DrawBox(new Rect(x, y, boxW, boxH), new Color(0.06f, 0.08f, 0.11f, 0.96f));
+        GUI.Label(new Rect(x, y + 10f, boxW, 26f), $"FROSTED OUTPOST — SHOP & COMMAND  |  COINS: {rm.totalCoins}", badgeStyle);
+
+        float leftX = x + 22f, leftW = 430f, topY = y + 44f, colH = 315f;
+        DrawBox(new Rect(leftX, topY, leftW, colH), new Color(0.09f, 0.12f, 0.16f, 0.95f));
+        DrawBox(new Rect(leftX, topY, leftW, 5f), new Color(1f, 0.82f, 0.2f, 1f));
+        GUIStyle leftHeader = new GUIStyle(badgeStyle) { fontSize = 13, normal = { textColor = new Color(1f, 0.86f, 0.25f, 1f) } };
+        GUI.Label(new Rect(leftX, topY + 10f, leftW, 22f), "FLIPPER FINN (LEFT PENGUIN) — GEAR & OUTFITS", leftHeader);
+        GUI.Label(new Rect(leftX + 14f, topY + 32f, leftW - 28f, 20f), "Got shiny coins? Stock up on gear before heading into battle!", smallStyle);
+
+        if ((shopTab == 1 && HubShopStation.PowersBlocked) || (shopTab == 2 && HubShopStation.CosmeticsBlocked))
+            shopTab = 0;
+
+        float tabW = (leftW - 38f) / 3f;
+        if (GUI.Button(new Rect(leftX + 14f, topY + 56f, tabW, 28f), shopTab == 0 ? "[ ARMORY ]" : "Armory")) shopTab = 0;
+
+        GUI.enabled = !HubShopStation.PowersBlocked;
+        string abilitiesTabTxt = HubShopStation.PowersBlocked ? "Available later" : (shopTab == 1 ? "[ ABILITIES ]" : "Abilities");
+        if (GUI.Button(new Rect(leftX + 19f + tabW, topY + 56f, tabW, 28f), abilitiesTabTxt)) shopTab = 1;
+
+        GUI.enabled = !HubShopStation.CosmeticsBlocked;
+        string cosmeticsTabTxt = HubShopStation.CosmeticsBlocked ? "Available later" : (shopTab == 2 ? "[ COSMETICS ]" : "Cosmetics");
+        if (GUI.Button(new Rect(leftX + 24f + tabW * 2f, topY + 56f, tabW, 28f), cosmeticsTabTxt)) shopTab = 2;
+        GUI.enabled = true;
+
         if (shopTab == 0)
         {
-            string swordLabel = rm.snowSwordPurchased ? "CRYSTAL SNOW SWORD — OWNED ([V] / [2])" : "BUY CRYSTAL SNOW SWORD — 200 Coins";
-            if (GUI.Button(new Rect(x + 30f, y + 86f, boxW - 60f, 38f), swordLabel)) rm.BuySnowSword(200);
-            if (GUI.Button(new Rect(x + 30f, y + 132f, boxW - 60f, 34f), $"Base Health Lv.{rm.hpUpgradeLevel} (+20% HP) — {rm.GetUpgradeCost(rm.hpUpgradeLevel)} Coins")) rm.BuyUpgrade(0);
-            if (GUI.Button(new Rect(x + 30f, y + 172f, boxW - 60f, 34f), $"Base Damage Lv.{rm.damageUpgradeLevel} (+15% DMG) — {rm.GetUpgradeCost(rm.damageUpgradeLevel)} Coins")) rm.BuyUpgrade(1);
-            if (GUI.Button(new Rect(x + 30f, y + 212f, boxW - 60f, 34f), $"Move Speed Lv.{rm.speedUpgradeLevel} (+8% SPD) — {rm.GetUpgradeCost(rm.speedUpgradeLevel)} Coins")) rm.BuyUpgrade(2);
-            if (GUI.Button(new Rect(x + 30f, y + 252f, boxW - 60f, 34f), $"Snow Scoop Speed Lv.{rm.reloadUpgradeLevel} (+16%) — {rm.GetUpgradeCost(rm.reloadUpgradeLevel)} Coins")) rm.BuyUpgrade(3);
+            if (GUI.Button(new Rect(leftX + 14f, topY + 94f, leftW - 28f, 36f), rm.snowSwordPurchased ? "CRYSTAL SNOW SWORD — OWNED ([V] / [2])" : "BUY CRYSTAL SNOW SWORD — 200 Coins")) rm.BuySnowSword(200);
+            if (GUI.Button(new Rect(leftX + 14f, topY + 136f, leftW - 28f, 32f), $"Base Health Lv.{rm.hpUpgradeLevel} (+20% HP) — {rm.GetUpgradeCost(rm.hpUpgradeLevel)} Coins")) rm.BuyUpgrade(0);
+            if (GUI.Button(new Rect(leftX + 14f, topY + 174f, leftW - 28f, 32f), $"Base Damage Lv.{rm.damageUpgradeLevel} (+15% DMG) — {rm.GetUpgradeCost(rm.damageUpgradeLevel)} Coins")) rm.BuyUpgrade(1);
+            if (GUI.Button(new Rect(leftX + 14f, topY + 212f, leftW - 28f, 32f), $"Move Speed Lv.{rm.speedUpgradeLevel} (+8% SPD) — {rm.GetUpgradeCost(rm.speedUpgradeLevel)} Coins")) rm.BuyUpgrade(2);
+            if (GUI.Button(new Rect(leftX + 14f, topY + 250f, leftW - 28f, 32f), $"Snow Scoop Speed Lv.{rm.reloadUpgradeLevel} (+16%) — {rm.GetUpgradeCost(rm.reloadUpgradeLevel)} Coins")) rm.BuyUpgrade(3);
         }
         else if (shopTab == 1)
         {
-            GUI.Label(new Rect(x + 30f, y + 84f, boxW - 60f, 22f), "Find abilities in runs to discover them, then unlock permanently:", smallStyle);
-            string dashTxt = !rm.dashDiscovered ? "DASH — ??? (Discover in a Run first)" : (rm.dashUnlocked ? (rm.equippedAbility == ActiveAbilityType.Dash ? "DASH — EQUIPPED [Q]" : "DASH — UNLOCKED (Click to Equip)") : "UNLOCK DASH PERMANENTLY — 150 Coins");
-            if (GUI.Button(new Rect(x + 30f, y + 112f, boxW - 60f, 42f), dashTxt)) rm.BuyOrEquipAbility(ActiveAbilityType.Dash, 150);
-            string shockTxt = !rm.shockwaveDiscovered ? "FROST SHOCKWAVE — ??? (Discover in a Run first)" : (rm.shockwaveUnlocked ? (rm.equippedAbility == ActiveAbilityType.Shockwave ? "FROST SHOCKWAVE — EQUIPPED [Q]" : "FROST SHOCKWAVE — UNLOCKED (Click to Equip)") : "UNLOCK FROST SHOCKWAVE — 150 Coins");
-            if (GUI.Button(new Rect(x + 30f, y + 162f, boxW - 60f, 42f), shockTxt)) rm.BuyOrEquipAbility(ActiveAbilityType.Shockwave, 150);
-            string overTxt = !rm.overdriveDiscovered ? "BLIZZARD OVERDRIVE — ??? (Discover in a Run first)" : (rm.overdriveUnlocked ? (rm.equippedAbility == ActiveAbilityType.Overdrive ? "BLIZZARD OVERDRIVE — EQUIPPED [Q]" : "BLIZZARD OVERDRIVE — UNLOCKED (Click to Equip)") : "UNLOCK BLIZZARD OVERDRIVE — 150 Coins");
-            if (GUI.Button(new Rect(x + 30f, y + 212f, boxW - 60f, 42f), overTxt)) rm.BuyOrEquipAbility(ActiveAbilityType.Overdrive, 150);
+            GUI.Label(new Rect(leftX + 14f, topY + 92f, leftW - 28f, 20f), "Discover abilities inside battle rooms, then unlock permanently:", smallStyle);
+            string dashTxt = !rm.dashDiscovered ? "DASH — ??? (Discover in a Battle first)" : (rm.dashUnlocked ? (rm.equippedAbility == ActiveAbilityType.Dash ? "DASH — EQUIPPED [Q]" : "DASH — UNLOCKED (Equip)") : "UNLOCK DASH — 150 Coins");
+            if (GUI.Button(new Rect(leftX + 14f, topY + 118f, leftW - 28f, 40f), dashTxt)) rm.BuyOrEquipAbility(ActiveAbilityType.Dash, 150);
+            string shockTxt = !rm.shockwaveDiscovered ? "FROST SHOCKWAVE — ??? (Discover in a Battle first)" : (rm.shockwaveUnlocked ? (rm.equippedAbility == ActiveAbilityType.Shockwave ? "FROST SHOCKWAVE — EQUIPPED [Q]" : "FROST SHOCKWAVE — UNLOCKED (Equip)") : "UNLOCK FROST SHOCKWAVE — 150 Coins");
+            if (GUI.Button(new Rect(leftX + 14f, topY + 166f, leftW - 28f, 40f), shockTxt)) rm.BuyOrEquipAbility(ActiveAbilityType.Shockwave, 150);
+            string overTxt = !rm.overdriveDiscovered ? "BLIZZARD OVERDRIVE — ??? (Discover in a Battle first)" : (rm.overdriveUnlocked ? (rm.equippedAbility == ActiveAbilityType.Overdrive ? "BLIZZARD OVERDRIVE — EQUIPPED [Q]" : "BLIZZARD OVERDRIVE — UNLOCKED (Equip)") : "UNLOCK BLIZZARD OVERDRIVE — 150 Coins");
+            if (GUI.Button(new Rect(leftX + 14f, topY + 214f, leftW - 28f, 40f), overTxt)) rm.BuyOrEquipAbility(ActiveAbilityType.Overdrive, 150);
         }
         else
         {
-            string santaTxt = rm.santaHatOwned ? (rm.equippedCosmetic == CosmeticType.SantaHat ? "SANTA HAT — WEARING (Click to Remove)" : "SANTA HAT — OWNED (Click to Wear)") : "BUY SANTA HAT — 120 Coins";
-            if (GUI.Button(new Rect(x + 30f, y + 90f, boxW - 60f, 40f), santaTxt)) rm.BuyOrEquipCosmetic(CosmeticType.SantaHat, 120);
-            string crownTxt = rm.iceCrownOwned ? (rm.equippedCosmetic == CosmeticType.IceCrown ? "CRYSTAL ICE CROWN — WEARING" : "CRYSTAL ICE CROWN — OWNED (Click to Wear)") : "BUY CRYSTAL ICE CROWN — 180 Coins";
-            if (GUI.Button(new Rect(x + 30f, y + 138f, boxW - 60f, 40f), crownTxt)) rm.BuyOrEquipCosmetic(CosmeticType.IceCrown, 180);
-            string scarfTxt = rm.redScarfOwned ? (rm.equippedCosmetic == CosmeticType.RedScarf ? "COZY RED SCARF — WEARING" : "COZY RED SCARF — OWNED (Click to Wear)") : "BUY COZY RED SCARF — 90 Coins";
-            if (GUI.Button(new Rect(x + 30f, y + 186f, boxW - 60f, 40f), scarfTxt)) rm.BuyOrEquipCosmetic(CosmeticType.RedScarf, 90);
-            string shadesTxt = rm.coolShadesOwned ? (rm.equippedCosmetic == CosmeticType.CoolShades ? "COOL PENGUIN SHADES — WEARING" : "COOL PENGUIN SHADES — OWNED (Click to Wear)") : "BUY COOL PENGUIN SHADES — 150 Coins";
-            if (GUI.Button(new Rect(x + 30f, y + 234f, boxW - 60f, 40f), shadesTxt)) rm.BuyOrEquipCosmetic(CosmeticType.CoolShades, 150);
+            if (GUI.Button(new Rect(leftX + 14f, topY + 96f, leftW - 28f, 38f), rm.santaHatOwned ? (rm.equippedCosmetic == CosmeticType.SantaHat ? "SANTA HAT — WEARING (Remove)" : "SANTA HAT — OWNED (Wear)") : "BUY SANTA HAT — 120 Coins")) rm.BuyOrEquipCosmetic(CosmeticType.SantaHat, 120);
+            if (GUI.Button(new Rect(leftX + 14f, topY + 142f, leftW - 28f, 38f), rm.iceCrownOwned ? (rm.equippedCosmetic == CosmeticType.IceCrown ? "CRYSTAL ICE CROWN — WEARING (Remove)" : "CRYSTAL ICE CROWN — OWNED (Wear)") : "BUY CRYSTAL ICE CROWN — 180 Coins")) rm.BuyOrEquipCosmetic(CosmeticType.IceCrown, 180);
+            if (GUI.Button(new Rect(leftX + 14f, topY + 188f, leftW - 28f, 38f), rm.redScarfOwned ? (rm.equippedCosmetic == CosmeticType.RedScarf ? "COZY RED SCARF — WEARING (Remove)" : "COZY RED SCARF — OWNED (Wear)") : "BUY COZY RED SCARF — 90 Coins")) rm.BuyOrEquipCosmetic(CosmeticType.RedScarf, 90);
+            if (GUI.Button(new Rect(leftX + 14f, topY + 234f, leftW - 28f, 38f), rm.coolShadesOwned ? (rm.equippedCosmetic == CosmeticType.CoolShades ? "COOL PENGUIN SHADES — WEARING (Remove)" : "COOL PENGUIN SHADES — OWNED (Wear)") : "BUY COOL PENGUIN SHADES — 150 Coins")) rm.BuyOrEquipCosmetic(CosmeticType.CoolShades, 150);
         }
-        if (GUI.Button(new Rect(x + 160f, y + 320f, 140f, 36f), "Close [E / B]"))
-            ToggleHubShop();
+        float rightX = leftX + leftW + 16f, rightW = boxW - leftW - 60f;
+        DrawBox(new Rect(rightX, topY, rightW, colH), new Color(0.08f, 0.13f, 0.18f, 0.95f));
+        DrawBox(new Rect(rightX, topY, rightW, 5f), new Color(0.28f, 0.88f, 1f, 1f));
+        GUIStyle rightHeader = new GUIStyle(badgeStyle) { fontSize = 13, normal = { textColor = new Color(0.35f, 0.92f, 1f, 1f) } };
+        GUI.Label(new Rect(rightX, topY + 10f, rightW, 22f), "COMMANDER PIP (RIGHT PENGUIN)", rightHeader);
+        string[] storyChapters = new string[]
+        {
+"Thank goodness you're here, recruit! Warlord King Blubber and his rogue Frost-Beak Raiders ambushed our Southern Rookeries at dawn.\n\nThey seized the Great Sardine Vaults and drove our peaceful colony out into the blizzard. My scouts are pinned down—we need a fearless warrior to fight back!",
+"Those rogue penguins have fortified the frozen arenas with ice barricades and heavy snow-launchers.\n\nEvery enemy you defeat drops Golden Coins and Battle EXP. Spend your coins with Finn on the left to sharpen your gear, and choose new perks as you level up!",
+"Clear every hostile in a room to unlock the exit portal and push deeper into Blubber's stronghold.\n\nEven if you fall in battle, bring back half your coins and any new abilities you discovered so Finn can unlock them permanently. Are you ready to march?"
+        };
+        DrawBox(new Rect(rightX + 14f, topY + 38f, rightW - 28f, 175f), new Color(0.05f, 0.08f, 0.12f, 0.85f));
+        GUI.Label(new Rect(rightX + 22f, topY + 46f, rightW - 44f, 160f), storyChapters[storyPage], storyStyle);
+        if (GUI.Button(new Rect(rightX + 14f, topY + 219f, rightW - 28f, 26f), $"Read Next Part ({storyPage + 1} / 3)")) storyPage = (storyPage + 1) % 3;
+        if (GUI.Button(new Rect(rightX + 14f, topY + 253f, rightW - 28f, 46f), "HELP PIP — START BATTLE!"))
+        {
+            hubMenuOpen = false;
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            rm.StartNewRun();
+        }
+        if (GUI.Button(new Rect(x + (boxW - 160f) * 0.5f, y + boxH - 44f, 160f, 32f), "Close [E / B]")) ToggleHubShop();
     }
     private void DrawDeathOverlay(float screenW, float screenH, RogueliteManager rm)
     {
@@ -421,17 +459,9 @@ public class TPSCamera : MonoBehaviour
         Cursor.visible = true;
         DrawBox(new Rect(0f, 0f, screenW, screenH), new Color(0.05f, 0f, 0f, 0.68f));
         GUI.Label(new Rect(0f, screenH * 0.4f - 30f, screenW, 50f), "YOU WERE ELIMINATED", centerStyle);
-        if (GUI.Button(new Rect(screenW * 0.5f - 120f, screenH * 0.4f + 35f, 240f, 42f), "RETURN TO HUB"))
-        {
-            if (rm) rm.ReturnToHub(false);
-        }
+        if (GUI.Button(new Rect(screenW * 0.5f - 120f, screenH * 0.4f + 35f, 240f, 42f), "RETURN TO HUB")) { if (rm) rm.ReturnToHub(false); }
     }
-    private void DrawBox(Rect rect, Color col)
-    {
-        GUI.color = col;
-        GUI.DrawTexture(rect, dotTex);
-        GUI.color = Color.white;
-    }
+    private void DrawBox(Rect rect, Color col) { GUI.color = col; GUI.DrawTexture(rect, dotTex); GUI.color = Color.white; }
     private Texture2D CreateVignetteTexture(int size)
     {
         var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
@@ -439,10 +469,7 @@ public class TPSCamera : MonoBehaviour
         float maxDist = size * 0.7f;
         for (int y = 0; y != size; y++)
             for (int x = 0; x != size; x++)
-            {
-                float d = Vector2.Distance(new Vector2(x, y), center) / maxDist;
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Pow(d, 2.4f))));
-            }
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Pow(Vector2.Distance(new Vector2(x, y), center) / maxDist, 2.4f))));
         tex.Apply();
         return tex;
     }

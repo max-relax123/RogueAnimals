@@ -52,16 +52,35 @@ public class TPSController : MonoBehaviour
     public Color headshotColor = new Color(0.25f, 0.85f, 1f, 1f);
     public Color critHitColor = Color.white;
 
+    [Header("Debug Cosmetic & Sword Tuner")]
+    public bool debugPreviewMode = false;
+    public CosmeticType debugPreviewCosmetic = CosmeticType.SantaHat;
+    public bool debugForceShowSword = true;
+    public Vector3 cosmeticPosOffset = Vector3.zero;
+    public Vector3 cosmeticRotOffset = Vector3.zero;
+    public float cosmeticScaleMult = 1.15f;
+    public Vector3 swordPosOffset = Vector3.zero;
+    public Vector3 swordRotOffset = Vector3.zero;
+    public float swordScaleMult = 1.0f;
+
     public string CurrentWeaponName => "SNOW SWORD & SNOWBALLS";
     public int ActiveAmmo => currentAmmo;
     public int ActiveMagSize => magazineSize;
     public int ActiveReserve => magazineSize;
     public bool IsCrouching => isCrouching || (isInCover && isLowCover && !isPeekingCover);
+
     private CharacterController controller;
     private AnimalAnimations anim;
     private Camera mainCam;
     private TPSCamera tpsCamera;
     private GameObject activeCosmeticObj;
+    private Vector3 cosmeticBaseLocalPos;
+    private CosmeticType lastAppliedCosmetic = CosmeticType.None;
+    private CosmeticType lastDebugCosmetic = CosmeticType.None;
+    private bool wasDebugPreviewMode = false;
+    private Vector3 swordBaseLocalPos;
+    private Quaternion swordBaseLocalRot;
+    private Vector3 swordBaseLocalScale;
     private float verticalVelocity;
     private float nextFireTime;
     private float nextSwordTime;
@@ -77,9 +96,9 @@ public class TPSController : MonoBehaviour
     private Vector3 coverAnchorPos;
     private static Material iceBladeMat;
     private static Material hiltMat;
-
     void Start()
     {
+        debugPreviewMode = false;
         controller = GetComponent<CharacterController>();
         anim = GetComponent<AnimalAnimations>();
         defaultHeight = controller.height;
@@ -88,13 +107,21 @@ public class TPSController : MonoBehaviour
         if (!GetComponent<Health>())
             gameObject.AddComponent<Health>();
 
-        if (!cameraTransform && Camera.main)
-            cameraTransform = Camera.main.transform;
+        if (!cameraTransform)
+        {
+            if (Camera.main) cameraTransform = Camera.main.transform;
+            else
+            {
+                var cam = FindAnyObjectByType<Camera>();
+                if (cam) cameraTransform = cam.transform;
+            }
+        }
 
         if (cameraTransform)
         {
             mainCam = cameraTransform.GetComponent<Camera>();
             tpsCamera = cameraTransform.GetComponent<TPSCamera>();
+            if (!tpsCamera) tpsCamera = cameraTransform.gameObject.AddComponent<TPSCamera>();
         }
 
         foreach (Transform t in GetComponentsInChildren<Transform>(true))
@@ -110,6 +137,7 @@ public class TPSController : MonoBehaviour
         if (RogueliteManager.Instance)
             RogueliteManager.Instance.ApplyRunStatsToPlayer();
     }
+
     private void BuildSnowSword()
     {
         if (snowSwordTransform) return;
@@ -120,10 +148,13 @@ public class TPSController : MonoBehaviour
             foreach (Transform t in GetComponentsInChildren<Transform>(true))
             {
                 string n = t.name.ToLower();
-                if ((n.Contains("wing") || n.Contains("flipper") || n.Contains("arm")) && (n.EndsWith(".r") || n.Contains("_r") || n.Contains("right")))
+                if ((n.Contains("wing") || n.Contains("flipper") || n.Contains("arm")) && !n.Contains("mch") && !n.Contains("org"))
                 {
-                    handBone = t;
-                    break;
+                    if (n.EndsWith(".r") || n.Contains("_r") || n.Contains("right"))
+                    {
+                        handBone = t;
+                        break;
+                    }
                 }
             }
         }
@@ -131,52 +162,62 @@ public class TPSController : MonoBehaviour
         Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
         if (!iceBladeMat)
         {
-            iceBladeMat = new Material(s) { color = new Color(0.58f, 0.94f, 1f, 1f) };
-            if (iceBladeMat.HasProperty("_Metallic")) iceBladeMat.SetFloat("_Metallic", 0.3f);
-            if (iceBladeMat.HasProperty("_Smoothness")) iceBladeMat.SetFloat("_Smoothness", 0.95f);
+            iceBladeMat = new Material(s) { color = new Color(0.52f, 0.92f, 1f, 1f) };
+            if (iceBladeMat.HasProperty("_Metallic")) iceBladeMat.SetFloat("_Metallic", 0.25f);
+            if (iceBladeMat.HasProperty("_Smoothness")) iceBladeMat.SetFloat("_Smoothness", 0.96f);
             if (iceBladeMat.HasProperty("_EmissionColor"))
             {
                 iceBladeMat.EnableKeyword("_EMISSION");
-                iceBladeMat.SetColor("_EmissionColor", new Color(0.16f, 0.68f, 0.98f, 1f));
+                iceBladeMat.SetColor("_EmissionColor", new Color(0.18f, 0.72f, 1f, 1f));
             }
 
             hiltMat = new Material(s) { color = new Color(0.14f, 0.24f, 0.42f, 1f) };
             if (hiltMat.HasProperty("_Metallic")) hiltMat.SetFloat("_Metallic", 0.75f);
         }
 
-        Material coreMat = new Material(s) { color = new Color(0.88f, 0.98f, 1f, 1f) };
-        Material goldTrimMat = new Material(s) { color = new Color(0.95f, 0.78f, 0.22f, 1f) };
+        Material coreMat = new Material(s) { color = new Color(0.90f, 0.99f, 1f, 1f) };
+        Material goldMat = new Material(s) { color = new Color(0.96f, 0.78f, 0.22f, 1f) };
 
         GameObject swordRoot = new GameObject("SnowSword");
         if (handBone)
         {
+            Vector3 worldGripPos = handBone.position + transform.forward * 0.08f + transform.right * 0.05f - transform.up * 0.22f;
+            Quaternion worldGripRot = Quaternion.LookRotation(transform.up, transform.forward) * Quaternion.Euler(58f, -8f, -12f);
+
+            swordRoot.transform.position = worldGripPos;
+            swordRoot.transform.rotation = worldGripRot;
+            swordRoot.transform.SetParent(handBone, true);
+
             float boneScale = Mathf.Max(handBone.lossyScale.x, 0.001f);
-            swordRoot.transform.SetParent(handBone, false);
-            swordRoot.transform.localScale = Vector3.one * (0.62f / boneScale);
-            swordRoot.transform.localPosition = new Vector3(-0.06f / boneScale, 0.24f / boneScale, 0.06f / boneScale);
-            swordRoot.transform.localRotation = Quaternion.Euler(18f, 12f, -72f);
+            swordRoot.transform.localScale = Vector3.one * (0.76f / boneScale);
         }
         else
         {
             swordRoot.transform.SetParent(transform, false);
-            swordRoot.transform.localScale = Vector3.one * 0.62f;
-            swordRoot.transform.localPosition = new Vector3(0.36f, 0.92f, 0.38f);
-            swordRoot.transform.localRotation = Quaternion.Euler(48f, 0f, 0f);
+            swordRoot.transform.localScale = Vector3.one * 0.76f;
+            swordRoot.transform.localPosition = new Vector3(0.28f, 0.72f, 0.25f);
+            swordRoot.transform.localRotation = Quaternion.Euler(65f, 0f, 0f);
         }
 
-        CreateCosmeticPart(PrimitiveType.Sphere, swordRoot.transform, new Vector3(0f, -0.11f, 0f), Quaternion.identity, Vector3.one * 0.075f, goldTrimMat);
+        AddMeshPart(BuildTorusMesh(0.068f, 0.018f, 16, 8), swordRoot.transform, new Vector3(0f, -0.02f, -0.04f), Quaternion.Euler(90f, 0f, 0f), Vector3.one, goldMat);
+        AddMeshPart(BuildConeMesh(0.05f, 0.09f, 8), swordRoot.transform, new Vector3(0f, -0.10f, 0f), Quaternion.Euler(180f, 0f, 0f), Vector3.one, goldMat);
         CreateCosmeticPart(PrimitiveType.Cylinder, swordRoot.transform, Vector3.zero, Quaternion.identity, new Vector3(0.044f, 0.10f, 0.044f), hiltMat);
-        CreateCosmeticPart(PrimitiveType.Cube, swordRoot.transform, new Vector3(0f, 0.11f, 0f), Quaternion.identity, new Vector3(0.24f, 0.036f, 0.065f), goldTrimMat);
-        CreateCosmeticPart(PrimitiveType.Cube, swordRoot.transform, new Vector3(-0.12f, 0.125f, 0f), Quaternion.Euler(0f, 0f, 22f), new Vector3(0.06f, 0.03f, 0.055f), goldTrimMat);
-        CreateCosmeticPart(PrimitiveType.Cube, swordRoot.transform, new Vector3(0.12f, 0.125f, 0f), Quaternion.Euler(0f, 0f, -22f), new Vector3(0.06f, 0.03f, 0.055f), goldTrimMat);
-        CreateCosmeticPart(PrimitiveType.Sphere, swordRoot.transform, new Vector3(0f, 0.11f, 0f), Quaternion.identity, Vector3.one * 0.065f, iceBladeMat);
-        CreateCosmeticPart(PrimitiveType.Cube, swordRoot.transform, new Vector3(0f, 0.46f, 0f), Quaternion.identity, new Vector3(0.095f, 0.66f, 0.022f), iceBladeMat);
-        CreateCosmeticPart(PrimitiveType.Cube, swordRoot.transform, new Vector3(0f, 0.44f, 0f), Quaternion.identity, new Vector3(0.036f, 0.58f, 0.030f), coreMat);
-        CreateCosmeticPart(PrimitiveType.Cube, swordRoot.transform, new Vector3(0f, 0.79f, 0f), Quaternion.Euler(0f, 0f, 45f), new Vector3(0.067f, 0.067f, 0.021f), iceBladeMat);
+
+        CreateCosmeticPart(PrimitiveType.Cube, swordRoot.transform, new Vector3(0f, 0.11f, 0f), Quaternion.identity, new Vector3(0.26f, 0.036f, 0.068f), goldMat);
+        AddMeshPart(BuildConeMesh(0.032f, 0.08f, 6), swordRoot.transform, new Vector3(-0.13f, 0.11f, 0f), Quaternion.Euler(0f, 0f, 75f), Vector3.one, goldMat);
+        AddMeshPart(BuildConeMesh(0.032f, 0.08f, 6), swordRoot.transform, new Vector3(0.13f, 0.11f, 0f), Quaternion.Euler(0f, 0f, -75f), Vector3.one, goldMat);
+        AddMeshPart(BuildDiamondCrystalMesh(0.048f, 0.09f, 6), swordRoot.transform, new Vector3(0f, 0.11f, 0f), Quaternion.identity, Vector3.one, iceBladeMat);
+
+        AddMeshPart(BuildSwordBladeMesh(0.11f, 0.034f, 0.74f), swordRoot.transform, new Vector3(0f, 0.12f, 0f), Quaternion.identity, Vector3.one, iceBladeMat);
+        AddMeshPart(BuildSwordBladeMesh(0.048f, 0.042f, 0.62f), swordRoot.transform, new Vector3(0f, 0.13f, 0f), Quaternion.identity, Vector3.one, coreMat);
 
         snowSwordTransform = swordRoot.transform;
+        swordBaseLocalPos = snowSwordTransform.localPosition;
+        swordBaseLocalRot = snowSwordTransform.localRotation;
+        swordBaseLocalScale = snowSwordTransform.localScale;
         snowSwordTransform.gameObject.SetActive(hasSnowSword && swordDrawn);
     }
+
     public void UnlockAndDrawSnowSword()
     {
         hasSnowSword = true;
@@ -196,82 +237,126 @@ public class TPSController : MonoBehaviour
     {
         currentAmmo = Mathf.Min(magazineSize, currentAmmo + amount);
     }
-
     public void ApplyCosmetic(CosmeticType cos)
     {
+        if (!debugPreviewMode) lastAppliedCosmetic = cos;
         if (activeCosmeticObj) Destroy(activeCosmeticObj);
-        if (cos == CosmeticType.None) return;
+        if (cos == CosmeticType.None || HubShopStation.CosmeticsBlocked) return;
 
-        Transform headBone = null;
+        float headCrownY = defaultHeight * 0.84f;
         foreach (Transform t in GetComponentsInChildren<Transform>(true))
         {
             string n = t.name.ToLower();
-            if ((n.Contains("head") || n.Contains("neck")) && !n.Contains("mch") && !n.Contains("org"))
+            if (n.Contains("head") && !n.Contains("mch") && !n.Contains("org") && !n.Contains("ik"))
             {
-                headBone = t;
-                if (n.Contains("head")) break;
+                headCrownY = (t.position.y - transform.position.y) + 0.14f;
+                break;
             }
         }
 
-        Transform parent = headBone ? headBone : transform;
-        float s = headBone ? (1f / Mathf.Max(headBone.lossyScale.x, 0.001f)) : 1f;
         activeCosmeticObj = new GameObject("EquippedCosmetic");
-        activeCosmeticObj.transform.SetParent(parent, false);
-        activeCosmeticObj.transform.localScale = Vector3.one * s;
-        activeCosmeticObj.transform.localPosition = headBone ? new Vector3(0f, 0.14f / s, 0f) : new Vector3(0f, 1.46f, 0f);
+        activeCosmeticObj.transform.SetParent(transform, false);
+        activeCosmeticObj.transform.localScale = Vector3.one * Mathf.Max(0.05f, cosmeticScaleMult);
+        cosmeticBaseLocalPos = new Vector3(0f, headCrownY, 0.02f);
+        activeCosmeticObj.transform.localPosition = cosmeticBaseLocalPos + cosmeticPosOffset;
+        activeCosmeticObj.transform.localEulerAngles = cosmeticRotOffset;
 
         Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
-        Material redMat = new Material(sh) { color = new Color(0.88f, 0.10f, 0.12f, 1f) };
-        Material whiteMat = new Material(sh) { color = new Color(0.97f, 0.98f, 1f, 1f) };
+        Material redMat = new Material(sh) { color = new Color(0.90f, 0.09f, 0.12f, 1f) };
+        Material whiteMat = new Material(sh) { color = new Color(0.98f, 0.99f, 1f, 1f) };
         Material iceMat = new Material(sh) { color = new Color(0.32f, 0.92f, 1f, 1f) };
-        Material silverMat = new Material(sh) { color = new Color(0.75f, 0.85f, 0.95f, 1f) };
-        Material darkMat = new Material(sh) { color = new Color(0.05f, 0.06f, 0.09f, 1f) };
-        Material lensHighlightMat = new Material(sh) { color = new Color(0.45f, 0.78f, 0.95f, 1f) };
+        if (iceMat.HasProperty("_Smoothness")) iceMat.SetFloat("_Smoothness", 0.95f);
+        Material silverMat = new Material(sh) { color = new Color(0.80f, 0.88f, 0.96f, 1f) };
+        if (silverMat.HasProperty("_Metallic")) silverMat.SetFloat("_Metallic", 0.8f);
+        Material darkLensMat = new Material(sh) { color = new Color(0.04f, 0.05f, 0.08f, 1f) };
+        if (darkLensMat.HasProperty("_Smoothness")) darkLensMat.SetFloat("_Smoothness", 0.95f);
+        Material frameMat = new Material(sh) { color = new Color(0.16f, 0.18f, 0.22f, 1f) };
 
         if (cos == CosmeticType.SantaHat)
         {
-            for (int i = 0; i != 12; i++)
-            {
-                float a = i * 30f * Mathf.Deg2Rad;
-                Vector3 puffPos = new Vector3(Mathf.Sin(a) * 0.145f, 0.01f, Mathf.Cos(a) * 0.145f);
-                CreateCosmeticPart(PrimitiveType.Sphere, activeCosmeticObj.transform, puffPos, Quaternion.identity, Vector3.one * 0.075f, whiteMat);
-            }
-            CreateCosmeticPart(PrimitiveType.Cylinder, activeCosmeticObj.transform, new Vector3(0f, 0.08f, -0.01f), Quaternion.Euler(-10f, 0f, 0f), new Vector3(0.26f, 0.07f, 0.26f), redMat);
-            CreateCosmeticPart(PrimitiveType.Cylinder, activeCosmeticObj.transform, new Vector3(0.02f, 0.19f, -0.05f), Quaternion.Euler(-28f, 0f, -12f), new Vector3(0.18f, 0.08f, 0.18f), redMat);
-            CreateCosmeticPart(PrimitiveType.Sphere, activeCosmeticObj.transform, new Vector3(0.06f, 0.28f, -0.11f), Quaternion.identity, new Vector3(0.12f, 0.13f, 0.12f), redMat);
-            CreateCosmeticPart(PrimitiveType.Sphere, activeCosmeticObj.transform, new Vector3(0.10f, 0.24f, -0.17f), Quaternion.identity, Vector3.one * 0.085f, whiteMat);
+            AddMeshPart(BuildTorusMesh(0.145f, 0.036f, 24, 12), activeCosmeticObj.transform, new Vector3(0f, -0.02f, 0f), Quaternion.identity, Vector3.one, whiteMat);
+            AddMeshPart(BuildBentConeMesh(0.140f, 0.36f, 0.12f, 20, 10), activeCosmeticObj.transform, new Vector3(0f, -0.01f, 0f), Quaternion.Euler(0f, 25f, 0f), Vector3.one, redMat);
+            CreateCosmeticPart(PrimitiveType.Sphere, activeCosmeticObj.transform, new Vector3(0.045f, 0.33f, -0.11f), Quaternion.identity, Vector3.one * 0.085f, whiteMat);
         }
         else if (cos == CosmeticType.IceCrown)
         {
-            CreateCosmeticPart(PrimitiveType.Cylinder, activeCosmeticObj.transform, Vector3.zero, Quaternion.identity, new Vector3(0.31f, 0.032f, 0.31f), silverMat);
+            AddMeshPart(BuildTorusMesh(0.138f, 0.024f, 24, 10), activeCosmeticObj.transform, new Vector3(0f, -0.02f, 0f), Quaternion.identity, Vector3.one, silverMat);
             for (int i = 0; i != 8; i++)
             {
                 float a = i * 45f * Mathf.Deg2Rad;
-                float spireH = (i % 2 == 0) ? 0.16f : 0.10f;
-                Vector3 p = new Vector3(Mathf.Sin(a) * 0.14f, spireH * 0.5f + 0.01f, Mathf.Cos(a) * 0.14f);
+                float spireH = (i % 2 == 0) ? 0.17f : 0.11f;
+                Vector3 pos = new Vector3(Mathf.Sin(a) * 0.135f, -0.01f, Mathf.Cos(a) * 0.135f);
                 Quaternion rot = Quaternion.LookRotation(new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a))) * Quaternion.Euler(14f, 0f, 0f);
-                CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, p, rot, new Vector3(0.038f, spireH, 0.025f), iceMat);
+                AddMeshPart(BuildConeMesh(0.026f, spireH, 6), activeCosmeticObj.transform, pos, rot, Vector3.one, iceMat);
             }
-            CreateCosmeticPart(PrimitiveType.Sphere, activeCosmeticObj.transform, new Vector3(0f, 0.01f, 0.155f), Quaternion.identity, Vector3.one * 0.055f, iceMat);
+            AddMeshPart(BuildDiamondCrystalMesh(0.032f, 0.065f, 6), activeCosmeticObj.transform, new Vector3(0f, -0.015f, 0.155f), Quaternion.identity, Vector3.one, iceMat);
         }
         else if (cos == CosmeticType.RedScarf)
         {
-            CreateCosmeticPart(PrimitiveType.Cylinder, activeCosmeticObj.transform, new Vector3(0f, -0.22f, 0f), Quaternion.Euler(4f, 0f, 0f), new Vector3(0.38f, 0.045f, 0.38f), redMat);
-            CreateCosmeticPart(PrimitiveType.Cylinder, activeCosmeticObj.transform, new Vector3(0f, -0.26f, 0.01f), Quaternion.Euler(-4f, 0f, 0f), new Vector3(0.36f, 0.04f, 0.36f), whiteMat);
-            CreateCosmeticPart(PrimitiveType.Sphere, activeCosmeticObj.transform, new Vector3(0.13f, -0.25f, 0.13f), Quaternion.identity, Vector3.one * 0.09f, redMat);
-            CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, new Vector3(0.14f, -0.39f, 0.15f), Quaternion.Euler(-12f, 15f, -8f), new Vector3(0.075f, 0.24f, 0.024f), redMat);
-            CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, new Vector3(0.17f, -0.37f, -0.12f), Quaternion.Euler(18f, -10f, -14f), new Vector3(0.07f, 0.26f, 0.024f), redMat);
+            AddMeshPart(BuildTorusMesh(0.195f, 0.042f, 24, 12), activeCosmeticObj.transform, new Vector3(0f, -0.22f, 0f), Quaternion.Euler(5f, 0f, 0f), Vector3.one, redMat);
+            AddMeshPart(BuildTorusMesh(0.190f, 0.036f, 24, 12), activeCosmeticObj.transform, new Vector3(0f, -0.26f, 0.005f), Quaternion.Euler(-4f, 0f, 0f), Vector3.one, whiteMat);
+            CreateCosmeticPart(PrimitiveType.Sphere, activeCosmeticObj.transform, new Vector3(0.15f, -0.24f, 0.15f), Quaternion.identity, new Vector3(0.09f, 0.08f, 0.09f), redMat);
+            AddMeshPart(BuildCurvedRibbonMesh(0.075f, 0.28f, 0.024f, 0.07f), activeCosmeticObj.transform, new Vector3(0.15f, -0.25f, 0.16f), Quaternion.Euler(-10f, 18f, -6f), Vector3.one, redMat);
+            AddMeshPart(BuildCurvedRibbonMesh(0.070f, 0.30f, 0.024f, -0.08f), activeCosmeticObj.transform, new Vector3(0.17f, -0.24f, -0.14f), Quaternion.Euler(14f, -12f, -10f), Vector3.one, redMat);
         }
         else if (cos == CosmeticType.CoolShades)
         {
-            CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, new Vector3(-0.072f, -0.055f, 0.165f), Quaternion.Euler(0f, -8f, 0f), new Vector3(0.115f, 0.06f, 0.022f), darkMat);
-            CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, new Vector3(0.072f, -0.055f, 0.165f), Quaternion.Euler(0f, 8f, 0f), new Vector3(0.115f, 0.06f, 0.022f), darkMat);
-            CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, new Vector3(-0.085f, -0.042f, 0.177f), Quaternion.Euler(0f, -8f, -25f), new Vector3(0.045f, 0.012f, 0.005f), lensHighlightMat);
-            CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, new Vector3(0.058f, -0.042f, 0.177f), Quaternion.Euler(0f, 8f, -25f), new Vector3(0.045f, 0.012f, 0.005f), lensHighlightMat);
-            CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, new Vector3(0f, -0.042f, 0.17f), Quaternion.identity, new Vector3(0.26f, 0.016f, 0.02f), silverMat);
-            CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, new Vector3(-0.135f, -0.045f, 0.07f), Quaternion.identity, new Vector3(0.016f, 0.016f, 0.20f), darkMat);
-            CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, new Vector3(0.135f, -0.045f, 0.07f), Quaternion.identity, new Vector3(0.016f, 0.016f, 0.20f), darkMat);
+            AddMeshPart(BuildCurvedVisorMesh(0.158f, 0.052f, 66f), activeCosmeticObj.transform, new Vector3(0f, -0.085f, 0.01f), Quaternion.identity, Vector3.one, darkLensMat);
+            AddMeshPart(BuildCurvedVisorMesh(0.161f, 0.015f, 72f), activeCosmeticObj.transform, new Vector3(0f, -0.056f, 0.012f), Quaternion.identity, Vector3.one, frameMat);
+            CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, new Vector3(-0.135f, -0.06f, 0.04f), Quaternion.Euler(0f, -8f, 0f), new Vector3(0.016f, 0.015f, 0.18f), frameMat);
+            CreateCosmeticPart(PrimitiveType.Cube, activeCosmeticObj.transform, new Vector3(0.135f, -0.06f, 0.04f), Quaternion.Euler(0f, 8f, 0f), new Vector3(0.016f, 0.015f, 0.18f), frameMat);
         }
+    }
+
+    void LateUpdate()
+    {
+        if (debugPreviewMode)
+        {
+            if (!wasDebugPreviewMode || debugPreviewCosmetic != lastDebugCosmetic)
+            {
+                ApplyCosmetic(debugPreviewCosmetic);
+                lastDebugCosmetic = debugPreviewCosmetic;
+            }
+            if (debugForceShowSword)
+            {
+                if (!snowSwordTransform) BuildSnowSword();
+                if (snowSwordTransform && !snowSwordTransform.gameObject.activeSelf)
+                    snowSwordTransform.gameObject.SetActive(true);
+            }
+        }
+        else if (wasDebugPreviewMode)
+        {
+            ApplyCosmetic(lastAppliedCosmetic);
+            if (snowSwordTransform)
+                snowSwordTransform.gameObject.SetActive(hasSnowSword && swordDrawn);
+        }
+        wasDebugPreviewMode = debugPreviewMode;
+
+        if (activeCosmeticObj)
+        {
+            float crouchDrop = (defaultHeight - controller.height) * 0.85f;
+            activeCosmeticObj.transform.localPosition = cosmeticBaseLocalPos + cosmeticPosOffset - Vector3.up * crouchDrop;
+            activeCosmeticObj.transform.localEulerAngles = cosmeticRotOffset;
+            activeCosmeticObj.transform.localScale = Vector3.one * Mathf.Max(0.05f, cosmeticScaleMult);
+        }
+
+        if (snowSwordTransform && snowSwordTransform.gameObject.activeSelf)
+        {
+            snowSwordTransform.localPosition = swordBaseLocalPos + swordPosOffset;
+            snowSwordTransform.localRotation = swordBaseLocalRot * Quaternion.Euler(swordRotOffset);
+            snowSwordTransform.localScale = swordBaseLocalScale * Mathf.Max(0.05f, swordScaleMult);
+        }
+    }
+
+    private void AddMeshPart(Mesh mesh, Transform parent, Vector3 pos, Quaternion rot, Vector3 scale, Material mat)
+    {
+        GameObject obj = new GameObject("MeshPart");
+        obj.transform.SetParent(parent, false);
+        obj.transform.localPosition = pos;
+        obj.transform.localRotation = rot;
+        obj.transform.localScale = scale;
+        obj.AddComponent<MeshFilter>().sharedMesh = mesh;
+        obj.AddComponent<MeshRenderer>().material = mat;
     }
 
     private void CreateCosmeticPart(PrimitiveType shape, Transform parent, Vector3 pos, Quaternion rot, Vector3 scale, Material mat)
@@ -287,7 +372,20 @@ public class TPSController : MonoBehaviour
     void Update()
     {
         if (Keyboard.current == null) return;
+        if (debugPreviewMode) return;
         if (tpsCamera && tpsCamera.IsAnyMenuOpen) return;
+
+        if (!cameraTransform)
+        {
+            var cam = Camera.main ? Camera.main : FindAnyObjectByType<Camera>();
+            if (cam)
+            {
+                cameraTransform = cam.transform;
+                mainCam = cam;
+                tpsCamera = cam.GetComponent<TPSCamera>();
+            }
+            if (!cameraTransform) return;
+        }
 
         if (overdriveTimer > 0f) overdriveTimer -= Time.deltaTime;
         if (dashTimer > 0f) dashTimer -= Time.deltaTime;
@@ -353,6 +451,7 @@ public class TPSController : MonoBehaviour
                 ThrowSnowball(isInCover && !rightClickHeld);
             }
         }
+
         Vector3 camForward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
         Vector3 camRight = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized;
         Vector3 moveDir = (camForward * v + camRight * h).normalized;
@@ -544,6 +643,7 @@ public class TPSController : MonoBehaviour
         anim.isInCover = false;
         anim.isPeekingCover = false;
     }
+
     private void UpdateCoverMovement(float h, bool rightClickHeld, Vector3 camForward)
     {
         if (Mathf.Abs(h) > 0.1f) lastCoverSide = Mathf.Sign(h);
@@ -600,7 +700,6 @@ public class TPSController : MonoBehaviour
         anim.isGrounded = true;
         anim.verticalSpeed = 0f;
     }
-
     void OnControllerColliderHit(ControllerColliderHit hit)
     {
         Rigidbody rb = hit.collider.attachedRigidbody;
@@ -695,5 +794,90 @@ public class TPSController : MonoBehaviour
         proj.bodyHitColor = bodyHitColor;
         proj.headshotColor = headshotColor;
         proj.critHitColor = critHitColor;
+    }
+
+    private static Mesh BuildConeMesh(float radius, float height, int sides)
+    {
+        Mesh m = new Mesh();
+        Vector3[] verts = new Vector3[sides + 2]; verts[0] = new Vector3(0f, height, 0f); verts[sides + 1] = Vector3.zero;
+        for (int i = 0; i != sides; i++) { float a = i * Mathf.PI * 2f / sides; verts[i + 1] = new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius); }
+        int[] tris = new int[sides * 6];
+        for (int i = 0; i != sides; i++) { int n = (i + 1) % sides; tris[i * 3] = 0; tris[i * 3 + 1] = n + 1; tris[i * 3 + 2] = i + 1; int b = sides * 3 + i * 3; tris[b] = sides + 1; tris[b + 1] = i + 1; tris[b + 2] = n + 1; }
+        m.vertices = verts; m.triangles = tris; m.RecalculateNormals();
+        return m;
+    }
+
+    private static Mesh BuildBentConeMesh(float radius, float height, float bendBack, int sides, int rings)
+    {
+        Mesh m = new Mesh();
+        Vector3[] verts = new Vector3[(rings + 1) * sides + 1];
+        for (int r = 0; r != rings + 1; r++)
+        {
+            float t = (float)r / rings, rad = radius * (1f - t * 0.92f), y = height * Mathf.Sin(t * Mathf.PI * 0.5f), zOff = -bendBack * t * t;
+            for (int s = 0; s != sides; s++) { float a = s * Mathf.PI * 2f / sides; verts[r * sides + s] = new Vector3(Mathf.Cos(a) * rad, y, Mathf.Sin(a) * rad + zOff); }
+        }
+        int tipIdx = verts.Length - 1;
+        verts[tipIdx] = new Vector3(0f, height * 0.96f, -bendBack * 1.15f);
+        var tris = new System.Collections.Generic.List<int>();
+        for (int r = 0; r != rings; r++)
+            for (int s = 0; s != sides; s++) { int ns = (s + 1) % sides, a = r * sides + s, b = r * sides + ns, c = (r + 1) * sides + s, d = (r + 1) * sides + ns; tris.Add(a); tris.Add(b); tris.Add(c); tris.Add(b); tris.Add(d); tris.Add(c); }
+        for (int s = 0; s != sides; s++) { int ns = (s + 1) % sides; tris.Add(rings * sides + s); tris.Add(rings * sides + ns); tris.Add(tipIdx); }
+        m.vertices = verts; m.triangles = tris.ToArray(); m.RecalculateNormals();
+        return m;
+    }
+
+    private static Mesh BuildTorusMesh(float majorR, float minorR, int segs, int sides)
+    {
+        Mesh m = new Mesh();
+        Vector3[] verts = new Vector3[segs * sides];
+        for (int i = 0; i != segs; i++)
+        {
+            float u = i * Mathf.PI * 2f / segs; Vector3 center = new Vector3(Mathf.Cos(u) * majorR, 0f, Mathf.Sin(u) * majorR);
+            for (int j = 0; j != sides; j++) { float v = j * Mathf.PI * 2f / sides; verts[i * sides + j] = center + new Vector3(Mathf.Cos(u) * Mathf.Cos(v) * minorR, Mathf.Sin(v) * minorR, Mathf.Sin(u) * Mathf.Cos(v) * minorR); }
+        }
+        int[] tris = new int[segs * sides * 6]; int idx = 0;
+        for (int i = 0; i != segs; i++) { int ni = (i + 1) % segs; for (int j = 0; j != sides; j++) { int nj = (j + 1) % sides, a = i * sides + j, b = ni * sides + j, c = i * sides + nj, d = ni * sides + nj; tris[idx++] = a; tris[idx++] = c; tris[idx++] = b; tris[idx++] = b; tris[idx++] = c; tris[idx++] = d; } }
+        m.vertices = verts; m.triangles = tris; m.RecalculateNormals();
+        return m;
+    }
+
+    private static Mesh BuildDiamondCrystalMesh(float radius, float height, int sides)
+    {
+        Mesh m = new Mesh();
+        Vector3[] verts = new Vector3[sides + 2]; verts[0] = new Vector3(0f, height * 0.5f, 0f); verts[sides + 1] = new Vector3(0f, -height * 0.5f, 0f);
+        for (int i = 0; i != sides; i++) { float a = i * Mathf.PI * 2f / sides; verts[i + 1] = new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius); }
+        int[] tris = new int[sides * 6];
+        for (int i = 0; i != sides; i++) { int ni = (i + 1) % sides; tris[i * 3] = 0; tris[i * 3 + 1] = ni + 1; tris[i * 3 + 2] = i + 1; int b = sides * 3 + i * 3; tris[b] = sides + 1; tris[b + 1] = i + 1; tris[b + 2] = ni + 1; }
+        m.vertices = verts; m.triangles = tris; m.RecalculateNormals();
+        return m;
+    }
+
+    private static Mesh BuildSwordBladeMesh(float width, float thickness, float length)
+    {
+        Mesh m = new Mesh();
+        float hw = width * 0.5f, ht = thickness * 0.5f, shoulder = length * 0.80f;
+        m.vertices = new[] { new Vector3(-hw, 0f, 0f), new Vector3(0f, 0f, ht), new Vector3(hw, 0f, 0f), new Vector3(0f, 0f, -ht), new Vector3(-hw * 0.88f, shoulder, 0f), new Vector3(0f, shoulder, ht * 0.85f), new Vector3(hw * 0.88f, shoulder, 0f), new Vector3(0f, shoulder, -ht * 0.85f), new Vector3(0f, length, 0f) };
+        m.triangles = new[] { 0, 1, 4, 1, 5, 4, 1, 2, 5, 2, 6, 5, 2, 3, 6, 3, 7, 6, 3, 0, 7, 0, 4, 7, 4, 5, 8, 5, 6, 8, 6, 7, 8, 7, 4, 8, 0, 2, 1, 0, 3, 2 };
+        m.RecalculateNormals();
+        return m;
+    }
+
+    private static Mesh BuildCurvedVisorMesh(float radius, float height, float arcDeg)
+    {
+        Mesh m = new Mesh(); int segs = 14; Vector3[] verts = new Vector3[(segs + 1) * 2];
+        for (int i = 0; i != segs + 1; i++) { float a = ((float)i / segs - 0.5f) * arcDeg * Mathf.Deg2Rad; verts[i * 2] = new Vector3(Mathf.Sin(a) * radius, height * 0.5f, Mathf.Cos(a) * radius); verts[i * 2 + 1] = new Vector3(Mathf.Sin(a) * radius, -height * 0.5f, Mathf.Cos(a) * radius); }
+        int[] tris = new int[segs * 6];
+        for (int i = 0; i != segs; i++) { int a = i * 2, b = a + 1, c = a + 2, d = a + 3; tris[i * 6] = a; tris[i * 6 + 1] = c; tris[i * 6 + 2] = b; tris[i * 6 + 3] = b; tris[i * 6 + 4] = c; tris[i * 6 + 5] = d; }
+        m.vertices = verts; m.triangles = tris; m.RecalculateNormals();
+        return m;
+    }
+    private static Mesh BuildCurvedRibbonMesh(float width, float length, float thick, float curveZ)
+    {
+        Mesh m = new Mesh(); int segs = 6; Vector3[] verts = new Vector3[(segs + 1) * 2];
+        for (int i = 0; i != segs + 1; i++) { float t = (float)i / segs; verts[i * 2] = new Vector3(-width * 0.5f, -length * t, curveZ * t * t); verts[i * 2 + 1] = new Vector3(width * 0.5f, -length * t, curveZ * t * t); }
+        int[] tris = new int[segs * 12];
+        for (int i = 0; i != segs; i++) { int a = i * 2, b = a + 1, c = a + 2, d = a + 3, o = i * 12; tris[o] = a; tris[o + 1] = b; tris[o + 2] = c; tris[o + 3] = b; tris[o + 4] = d; tris[o + 5] = c; tris[o + 6] = a; tris[o + 7] = c; tris[o + 8] = b; tris[o + 9] = b; tris[o + 10] = c; tris[o + 11] = d; }
+        m.vertices = verts; m.triangles = tris; m.RecalculateNormals();
+        return m;
     }
 }
